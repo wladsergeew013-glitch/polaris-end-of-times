@@ -101,5 +101,10 @@ export function beast(parent,boss=false){
     bar(body,fur,[0,.725,-.749],[0,.97,-1.208],.142,.055);
   }
   bake(body);
-  return {root,animate(t,run,attack){body.position.y=(boss?.16:.025)*Math.sin(t*3)+attack*.105;body.rotation.x=-attack*.29;legs.forEach((v,i)=>v.rotation.x=Math.sin(t*10+i*2)*run*.38)}};
+  return {root,animate(t,run,attack,s={}){
+    const phi=(s.odometer??t*2)*4.1,f=s.strike?Math.sin(Math.PI*s.strike.t/s.strike.duration):0;
+    body.position.y=(boss?.16:.012)*Math.sin(t*3)+f*.121+.054*run*Math.abs(Math.sin(phi));
+    body.position.z=f*.235;body.rotation.x=-f*.247;
+    legs.forEach((v,i)=>{const a=phi+(i===1||i===2?Math.PI:0);v.rotation.x=Math.sin(a)*Math.min(1,run*2.2)*.631;v.position.y=.56+.12*run*Math.max(0,Math.cos(a))});
+  }};
 }

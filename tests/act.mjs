@@ -1,7 +1,8 @@
+import {resolveTrail} from './track-route.mjs';
 import assert from 'node:assert/strict';
 import {watch} from './watch-route.mjs';
 import {test} from 'node:test';
-import {createGame,object,objects,people,blocked,target,visibleNPC,active,goal,level,move,near,attack,tick,enlist,ward,travel,dist} from '../game/world.js';
+import {height,createGame,object,objects,people,blocked,target,visibleNPC,active,goal,level,move,near,attack,tick,enlist,ward,travel,dist} from '../game/world.js';
 import {conversation,gather,readyToShare} from '../game/story.js';
 import {buildScene} from '../game/valley.js';
 import {T} from '../game/art.js';
@@ -71,7 +72,7 @@ test('world collision map includes an accessible path to every interaction',()=>
   for(const x of [-136,0,129])assert.ok(seen.has(key(x,-11)));
   scene.traverse(m=>{if(m.isMesh)assert.ok(m.geometry.attributes.position.array.every(Number.isFinite))});
 });
-test('all three editable ancestries support both body types and moving limbs',()=>{
+test('human player and allied species support both body types and moving limbs',()=>{
   for(let race=0;race<3;race++)for(let body=0;body<2;body++){
     const p=person(null,{...fresh().hero,race,body,armed:true});p.animate(1,1,.55);
     p.root.traverse(m=>{if(m.isMesh)assert.ok(m.geometry.attributes.position.array.every(Number.isFinite))});
@@ -99,7 +100,7 @@ test('magic needs a mentor, play trains both skills, guardian can fall in combat
   let s=fresh();
   assert.equal(attack(s,'spark',noop),false);
   choose(s,'elen','Научи');
-  s.flags.signal='patrol';s.x=56;s.z=10;
+  s.flags.signal='patrol';s.x=s.foes[0].x;s.z=s.foes[0].z+2;
   for(let magic of ['spark','blade','spark'])attack(s,magic,noop);
   assert.ok(s.skills.echo>1&&s.skills.blade>0);
   assert.equal(s.foes[0].hp,0);
@@ -121,7 +122,7 @@ test('orcs live in the north, one companion stays when the quest party leaves',(
 test('allies heal, rally for a temporary mission, fight and retain space on travel',()=>{
   const s=prologue();s.flags.spark=true;assert.ok(enlist(s,'elen'));
   assert.ok(rally(s));assert.equal(Object.keys(s.party).length,3);
-  assert.ok(travel(s,'home',noop));
+  s.x=-121;s.z=105;assert.ok(travel(s,'home',noop));
   const all=[s,...Object.values(s.party)];
   for(const a of all)for(const b of all)if(a!==b)assert.ok(dist(a,b)>1.6);
   s.hp=49;
@@ -131,9 +132,11 @@ test('allies heal, rally for a temporary mission, fight and retain space on trav
 });
 test('a visit unlocks travel, and combat forbids travel',()=>{
   const s=fresh();assert.equal(travel(s,'oak',noop),false);
-  s.x=151;s.z=32;tick(s,.02,{x:0,z:0},noop);
+  s.x=146;s.z=34;tick(s,.02,{x:0,z:0},noop);
   assert.equal(travel(s,'home',noop),false);
-  s.z=69;assert.ok(travel(s,'home',noop));assert.ok(travel(s,'ledger',noop));
+  assert.ok(s.flags.visitledger);
+  s.z=69;assert.equal(travel(s,'home',noop),false);
+  s.x=-121;s.z=105;assert.ok(travel(s,'home',noop));assert.ok(travel(s,'ledger',noop));
 });
 test('resources cannot be collected twice until regrowth and revive keeps the story',()=>{
   let s=prologue();const o=object('h0');gather(s,o,noop);gather(s,o,noop);
@@ -144,10 +147,12 @@ test('no free equipment, investigation earns a bow and a charged shot lands afte
   const s=fresh();
   assert.equal(s.coins,2);assert.ok(!s.flags.armor);
   assert.equal(selectMode(s,'bow',noop),false);
-  choose(s,'folk1','заказ');choose(s,'tracks','следам');choose(s,'den','бечёвку');choose(s,'folk1','Сдать');
+  choose(s,'folk1','заказ');choose(s,'tracks','следам');resolveTrail(s);choose(s,'den','бечёвку');choose(s,'folk1','Сдать');
   assert.ok(selectMode(s,'bow',noop));
-  s.flags.signal='infirmary';s.x=56;s.z=16;
-  const enemy=lockOn(s,true);
+  s.flags.signal='infirmary';s.x=-42;s.z=8;s.pitch=.06;
+  const enemy=s.foes[0];Object.assign(enemy,{x:-42,z:2,homeX:-42,homeZ:2});
+  s.pitch=Math.atan2(height(s.x,s.z)+1.42-height(enemy.x,enemy.z)-1.04,6);
+  assert.equal(attack(s,'bow',noop,'front',1),false);s.aiming=true;
   assert.ok(attack(s,'bow',noop,'front',1));
   assert.equal(enemy.hp,44);
   for(let i=0;i<16;i++)tick(s,.02,{x:0,z:0},noop);
@@ -225,7 +230,7 @@ test('time limits apply to all time skips, remain visible before sleep and never
   rest(s,20);assert.ok(s.flags.huntLost);assert.equal(npcAt(s,'folk1').z,121);
   assert.equal(deadlines(s).length,1);assert.equal(s.town.mill,'siege');
   advance(s,13.4);assert.match(remaining(s,s.town.deadline),/мин/);
-  travel(s,'home',noop);assert.equal(s.town.mill,'burnt');
+  s.x=-121;s.z=105;assert.ok(travel(s,'home',noop));assert.equal(s.town.mill,'burnt');
   assert.ok(!s.foes.some(e=>e.raid&&active(s,e)));assert.equal(deadlines(s).length,0);
   choose(s,'dora','Разобрать');assert.equal(s.town.mill,'repairs');
   const saved=JSON.parse(JSON.stringify(s));advance(saved,48);assert.equal(saved.town.mill,'work');
@@ -239,7 +244,10 @@ test('clearing a mill is permanent, opens orders, workers change shifts, complet
     s.x=e.x;s.z=e.z+1;s.energy=100;
     for(let i=0;i<5;i++)attack(s,'blade',noop);
   }
-  assert.equal(s.town.mill,'work');assert.equal(s.town.boards,2);
+  assert.equal(s.town.mill,'cleared');assert.equal(s.town.boards,0);
+  assert.ok(!visibleNPC(s,'worker'));advance(s,24);assert.equal(s.town.boards,0);
+  choose(s,'sever','отправить артель');assert.equal(s.town.mill,'staffing');assert.ok(visibleNPC(s,'worker'));
+  advance(s,1.5);assert.equal(s.town.mill,'work');assert.equal(s.town.boards,2);
   const a=npcAt(s,'worker');choose(s,'mill','Ясеневый');
   assert.equal(s.town.order,'bow');assert.ok(!s.flags.bow);
   const before=s.coins;order(s,'bow',noop);assert.equal(before,s.coins);

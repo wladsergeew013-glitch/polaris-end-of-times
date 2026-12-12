@@ -190,7 +190,7 @@ export function arden(){
     arr.needsUpdate=true;
     const {x,z,yaw,pitch}=d;
     player.root.position.set(x,.025,z);player.root.rotation.set(0,Math.PI-yaw,0);
-    player.animate(t,run,0,{mode:'blade'});if(player.weapon)player.weapon.visible=false;scene.add(player.root);
+    player.animate(t,run,0,{mode:'blade',dreaming:true});scene.add(player.root);
     shadow.position.set(x,.034,z);
     cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
     cam.position.set(x-4.6*Math.sin(yaw)*Math.cos(pitch),Math.max(1.05,1.51+4.6*Math.sin(pitch)),z+4.6*Math.cos(yaw)*Math.cos(pitch));

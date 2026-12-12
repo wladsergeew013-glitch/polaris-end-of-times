@@ -1,9 +1,33 @@
-import {road,buildings,bridges,riverZ,sites,regions,object,region,target,people} from './world.js';
+import {road,buildings,bridges,riverZ,signpost,siteName,sites,regions,object,region,target,people} from './world.js';
 const bases=[];
+const views=[{zoom:1,x:0,y:0},{zoom:1,x:0,y:0}];
+export function mapView(canvas,world,factor=1,cx=null,cy=null,dx=0,dy=0){
+  const v=views[+world],r=canvas.getBoundingClientRect(),width=canvas.width,height=canvas.height;
+  const scale=width/r.width,z=Math.max(1,Math.min(5,v.zoom*factor));
+  const ax=cx===null?width/2:(cx-r.left)*scale,ay=cy===null?height/2:(cy-r.top)*height/r.height;
+  v.x=Math.min(0,Math.max((1-z)*width,ax-(ax-v.x)*z/v.zoom+dx*scale));
+  v.y=Math.min(0,Math.max((1-z)*height,ay-(ay-v.y)*z/v.zoom+dy*height/r.height));v.zoom=z;
+}
+export function focusContact(canvas,world,id){
+  const pos=canvas.residents.find(p=>p.id===id);
+  if(!pos)return;
+  const v=views[+world],w=canvas.width,h=canvas.height;
+  v.zoom=Math.max(v.zoom,world?2.45:1.75);
+  v.x=Math.min(0,Math.max((1-v.zoom)*w,w/2-pos.x*v.zoom));
+  v.y=Math.min(0,Math.max((1-v.zoom)*h,h/2-pos.y*v.zoom));
+}
+function coords(canvas,x,y){
+  const r=canvas.getBoundingClientRect(),v=canvas.viewport;
+  return [((x-r.left)*canvas.width/r.width-v.x)/v.zoom,((y-r.top)*canvas.height/r.height-v.y)/v.zoom];
+}
+export function mapPin(canvas,x,y,world){
+  const [u,v]=coords(canvas,x,y),k=world?2.88:13;
+  return {x:Math.min(204,Math.max(-204,(u-canvas.width/2)/k)),z:Math.min(149,Math.max(-224,(v-canvas.height/2)/k-(world?36:4))),name:'Своя отметка'};
+}
 export function markerAt(canvas,x,y){
   const rect=canvas.getBoundingClientRect();
-  const dx=(x-rect.left)*canvas.width/rect.width,dy=(y-rect.top)*canvas.height/rect.height;
-  return canvas.stones?.find(p=>Math.hypot(dx-p.x,dy-p.y)<Math.max(24,12*canvas.width/rect.width))||canvas.residents?.find(p=>Math.hypot(dx-p.x,dy-p.y)<16);
+  const [dx,dy]=coords(canvas,x,y);
+  return canvas.stones?.find(p=>Math.hypot(dx-p.x,dy-p.y)<Math.max(24,12*canvas.width/rect.width/canvas.viewport.zoom))||canvas.residents?.find(p=>Math.hypot(dx-p.x,dy-p.y)<16);
 }
 export function paper(canvas,s,id,world){
   const c=canvas.getContext('2d'),W=canvas.width=1410,H=canvas.height=1220;
@@ -58,19 +82,21 @@ export function paper(canvas,s,id,world){
       for(const [name,x,z] of [['Звонница',0,-43],['Переправа',31,-13],['Две щуки',-7,4],['Мельница',-23,24],['Кузница',18,12],['Тракт',2,33],['Двор',-6,14]])caption(name,...pt(x,z));
     }else{
       for(const k of sites){
-        const p=object(k),[x,y]=pt(p.x,p.z);
+        const p=signpost(k),[x,y]=pt(p.x,p.z);
         const below=['home','south','mirror','forge'].includes(k);
-        caption(region(p),x+(k==='home'?87:0),y+(below?35:-32),k==='home'?31:25);
+        caption(siteName(k),x+(k==='home'?87:0),y+(below?35:-32),k==='home'?31:25);
       }
     }
     for(const d of [14,22]){c.strokeStyle='#5c402d';c.strokeRect(d,d,W-2*d,H-2*d)}
     caption(world?'Долина Отзвука':'Тихая Заводь',236,70,42);caption('С',W-78,55,28);
     stroke('#40291b',5,[[W-96,112],[W-78,78],[W-60,112],[W-78,102],[W-96,112]]);
     const copy=document.createElement('canvas');copy.width=W;copy.height=H;copy.getContext('2d').drawImage(canvas,0,0);bases[+world]=copy;
-  }else c.drawImage(bases[+world],0,0);
+  }
+  const v=canvas.viewport=views[+world];
+  c.setTransform(v.zoom,0,0,v.zoom,v.x,v.y);c.drawImage(bases[+world],0,0);
   canvas.stones=sites.map(k=>{
-    const p=object(k),[x,y]=pt(p.x,p.z),open=k==='home'||s.flags['visit'+k];
-    return {k,x,y,open,title:region(p)};
+    const p=signpost(k),[x,y]=pt(p.x,p.z),open=k==='home'||s.flags['visit'+k];
+    return {k,x,y,open,title:siteName(k)};
   });
   canvas.residents=[];
   for(const [k,n] of Object.entries(s.contacts)){
@@ -78,6 +104,7 @@ export function paper(canvas,s,id,world){
     if(!world&&id!=='seen:'+k)caption(people[k].name,x,y-18,19);
   }
   const dest=target(s,id),[x,y]=pt(dest.x,dest.z);
+  if(s.pin){const [u,v]=pt(s.pin.x,s.pin.z);stroke('#5d3828',4,[[u,v],[u,v-38],[u+23,v-30],[u,v-19]]);dot(u,v,6,'#ab3a24')}
   dot(x,y,world?21:24,'#edc34530','#b32b1b');
   if(id.startsWith('seen:'))caption(people[id.slice(5)].name,x,y-52,28);
   c.save();c.translate(...pt(s.x,s.z));c.rotate(s.yaw);
@@ -88,5 +115,5 @@ export function paper(canvas,s,id,world){
     if(open){c.fillStyle='#beffff';c.fillRect(-6,-6,12,12)}
     c.restore();
   }
-  caption('▲ Вы      ◯ Цель      ● Знакомые      ◆ Путевые камни',W/2,H-51,24);
+  caption('▲ Вы      ◯ Цель      ● Знакомые      ◆ Путевые столбы',W/2,H-51,24);
 }

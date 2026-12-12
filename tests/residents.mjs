@@ -63,7 +63,7 @@ test('blacksmiths make two audible contacts with the anvil, rest, and leave the 
       frame(t,i===1?1:.01);
       if(v>last){
         const face=prop.localToWorld(new T.Vector3(0,.298,.13));
-        assert.ok(Math.abs(face.y-.734)<.027&&Math.abs(face.x+.31)<.09&&Math.abs(face.z-.86)<.067,id+' missed the workpiece');
+        assert.ok(Math.abs(face.y-.652)<.027&&Math.abs(face.x+.31)<.09&&Math.abs(face.z-.86)<.067,id+' missed the workpiece');
         hits++;
       }
       if(lift(id,t)<.01)rest++;

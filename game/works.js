@@ -5,7 +5,7 @@ export function works(scene){
   const logs=0x9e5632,grain=0xf6c482,trunk=0x543227,stone=0x5c6474;
   const group=(x,z)=>node(scene,x,height(x,z),z);
   const yard=group(-78,26),roof=node(yard),ash=node(yard),frame=node(yard),saw=node(yard,0,1.3,2.14),supply=node(yard);
-  barrier(-78,26,3.35);barrier(-78,32,.65,true);barrier(-6.5,11.3,.59,true);
+  barrier(-78,26,3.35);barrier(-78,32,.65,true);barrier(-8.8,11.87,.59,true);
   box(frame,stone,0,-.52,0,8.7,1.56,4.2);
   for(let i=0;i<17;i++)box(frame,i%2?trunk:logs,i*.51-4.1,.35,0,.49,.21,4.36);
   for(let k of [-1,1]){
@@ -56,7 +56,7 @@ export function works(scene){
   box(top,0xbf3929,.733,9.28,0,1.47,.74,.07);
   for(const m of [roof,frame,ash,supply,saw,posts,top,base])bake(m);
   const candles=[];
-  for(const [x,z,y] of [[-6.5,11.3,.83],[34,-5,2.18],[-5.3,-4.57,6.1],[-2.7,21,2.28],[2,-7,2.23],[13,7,2.3],[-13,7,2.3]]){
+  for(const [x,z,y] of [[-8.8,11.87,.83],[34,-5,2.18],[-5.3,-4.57,6.1],[-2.7,21,2.28],[2,-7,2.23],[13,7,2.3],[-13,7,2.3]]){
     const glow=new T.PointLight(0xff9d46,0,8.7);
     glow.position.set(x,height(x,z)+y,z);scene.add(glow);candles.push(glow);
   }
@@ -64,9 +64,9 @@ export function works(scene){
     const state=s.town;
     frame.visible=state.mill!=='burnt';ash.visible=!frame.visible;
     roof.visible=frame.visible&&state.mill!=='repairs';
-    saw.visible=roof.visible;supply.visible=state.mill==='work'&&state.boards>0;
+    saw.visible=state.mill==='work';supply.visible=state.mill==='work'&&state.boards>0;
     supply.scale.y=.39+state.boards*.075;
-    if(state.mill==='work'&&s.clock%24>=6&&s.clock%24<18)saw.position.y=1.38+Math.sin(t*7)*.42;
+    if(saw.visible&&s.clock%24>=6&&s.clock%24<18&&s.residents.worker?.x<-68)saw.position.y=1.38+Math.sin(t*7)*.42;
     posts.visible=state.tower>0;top.visible=state.tower===2;
     candles.forEach((c,i)=>{
       const d=Math.hypot(s.x-c.position.x,s.z-c.position.z);

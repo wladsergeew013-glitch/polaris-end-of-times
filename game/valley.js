@@ -1,3 +1,5 @@
+import {snowdrop} from './traces.js';
+import {flourTrail} from './hunt.js';
 import {cottage as house,copper,hearth,anvils} from './village.js';
 import {resetSeed,T,tau,rand,pick,tint,node,mesh,ball,box,cyl,bar,face,bake,brass,edge,hide,iron,steel,cloths} from './art.js';
 import {harbor} from './harbor.js';
@@ -128,9 +130,9 @@ function fir(t,c,snow,close){
     }
   }
 }
-function tree(p,x,z,scale,pine){
-  barrier(x,z,.405*scale);
-  const t=place(p,x,z,rand()*tau);
+function tree(p,x,z,scale,pine,local=false){
+  if(!local)barrier(x,z,.405*scale);
+  const t=local?node(p):place(p,x,z,rand()*tau);
   t.scale.setScalar(scale);
   cyl(t,0x56372e,0,1.678,0,.157,.427,4.031,7);
   for(let i=0;i<3;i++){
@@ -218,6 +220,7 @@ function wilds(scene){
     for(let i=0;i<46;i++){
       let x=xx+rand()*44,z=zz+rand()*45;
       if(Math.abs(x)<52&&Math.abs(z)<51||Math.abs(z-riverZ(x))<5||pathDistance(x,z)<4.86)continue;
+      if(objects.some(o=>Math.hypot(o.x-x,o.z-z)<5.4)||flourTrail.some(o=>Math.hypot(o.x-x,o.z-z)<5.3))continue;
       if(regions.some(([,u,v])=>Math.hypot(u-x,v-z)<19))continue;
       const snow=z< -150,verdant=x< -75&&z< -17&&z> -97,arid=x< -82&&z>0||x>73&&z< -22;
       const size=1+rand()*1.41;
@@ -249,7 +252,7 @@ export function buildScene(scene){
   anvils(group);
   tower(group,0,-39,true);tower(group,13,-21,false);tower(group,-13,-21,false);
   for(const [x,z] of [[-2.7,21],[3,12],[-3,2],[2,-7],[-2,-16],[-13,7],[20,5],[29,-2],[-25,8],[6,-24]])lantern(group,x,z,x>0?Math.PI:0);
-  for(const [x,z] of [[-7,10],[-9,10],[11,8],[17,9],[18,10],[-20,4],[25,-3],[-13,17]])goods(group,x,z);
+  for(const [x,z] of [[-10.9,7.77],[-11.3,6.91],[11,8],[17,9],[18,10],[-20,4],[25,-3],[-16.44,15.2]])goods(group,x,z);
   for(let side of [-1,1]){
     for(let j=0;j<7;j++){
       const z=4+j*2,x=side*(j<4?2:3);
@@ -295,6 +298,7 @@ export function buildScene(scene){
   let trees=node(scene);
   for(let j=0;j<560;j++){
     let x=rand()*112-56,z=rand()*100-55,r=pathDistance(x,z);
+    if(objects.some(o=>Math.hypot(o.x-x,o.z-z)<2.3)||flourTrail.some(o=>Math.hypot(o.x-x,o.z-z)<3.6))continue;
     if(r<3.2||Math.abs(z-riverZ(x))<4||Math.abs(x)<4||Math.abs(x)<16&&z>12&&z<29)continue;
     if(Math.abs(x)<39&&Math.abs(z)<43){
       if(blocked(x,z,2.67)||rand()<.55||objects.some(o=>Math.hypot(x-o.x,z-o.z)<2.33))continue;
@@ -304,9 +308,9 @@ export function buildScene(scene){
   }
   for(let j=0;j<500;j++){
     let x=rand()*90-45,z=rand()*88-47;
-    if(pathDistance(x,z)<2.4)continue;
+    if(pathDistance(x,z)<2.4||Math.abs(x)<11&&Math.abs(z+11)<6.31)continue;
     const r=(.115+rand()**3)*((Math.abs(x)>35||Math.abs(z-riverZ(x))<3)?2.4:.583);
-    if(objects.some(o=>Math.hypot(x-o.x,z-o.z)<r+1.92)||Math.abs(z-riverZ(x))<3.91||blocked(x,z,r))continue;
+    if(flourTrail.some(o=>Math.hypot(x-o.x,z-o.z)<r*1.5+3.1)||objects.some(o=>Math.hypot(x-o.x,z-o.z)<r+1.92)||Math.abs(z-riverZ(x))<3.91||blocked(x,z,r))continue;
     if(r>.259)barrier(x,z,r*1.17,r<.68);
     ball(trees,pick([0x65657a,0x877b74,0x686b67]),x,ground(x,z)-.1,z,r*1.5,r,r*1.13);
   }
@@ -336,7 +340,61 @@ export function buildScene(scene){
   for(let o of objects){
     const p=place(scene,o.x,o.z);items[o.id]=p;
     if(['winch','watchbell','tag'].includes(o.type))continue;
-    if(o.type==='lamp'){
+    if(o.type==='door')continue;
+    if(o.type==='cave'){
+      const cave=node(p,0,0,-1.89);
+      for(let j=0;j<11;j++){
+        const a=j*.314;
+        ball(cave,j%2?0x494654:0x5d5c61,Math.cos(a)*2.52,Math.sin(a)*3.54,0,1.47,1.62,1.981,1);
+      }
+      ball(cave,0x1c1c25,0,.84,-.19,2.22,2.74,.94,1);
+      for(const k of [-1,1]){
+        box(cave,timber,k*1.31,1.14,1.24,.297,3.23,.37);
+        barrier(o.x+2.52*k,o.z-1.89,1.41);
+      }
+      box(cave,wood,0,2.59,1.36,3.48,.354,.432);
+      barrier(o.x,o.z-2,1.47);
+    }else if(o.type==='stone'){
+      for(let n=0;n<4;n++)ball(p,n%2?0x726760:0x777885,.41*Math.cos(n*4),.15+.16*n,.39*Math.sin(n*4),.636,.479,.568,1);
+      barrier(o.x,o.z,.51,true);
+    }else if(o.type==='wood'){
+      tree(p,0,0,1.07,true,true);barrier(o.x,o.z,.36,true);cyl(scene,timber,o.x,height(o.x,o.z)+.094,o.z,.376,.399,.318,9);
+      for(let i of [-1,1])box(p,0xf3cb87,0,1.37,.311,.377,.078,.07).rotation.z=i*.36;
+    }else if(o.type==='fleece'||o.type==='sheep'){
+      for(const i of [-1,1])cyl(p,timber,i*.926,.47,-.4,.125,.133,1.387);
+      box(p,wood,0,.625,-.4,2.21,.183,.16).rotation.z=.21;
+      if(o.type==='fleece')ball(p,0xffefcc,.55,.88,-.362,.251,.264,.217,1);
+      else{
+        for(const k of [-1,1]){
+          for(let i=0;i<5;i++)bar(p,0xdbcdb0,[k*.93,i*.27,-.4],[-k*.49,.14,.56],.017);
+          for(let i=1;i<5;i++)bar(p,0xddd4c3,[k*.93,1.08,-.4],[-k*.43,.25+i*.12,.34],.012);
+        }
+      }
+    }else if(o.type==='post'){
+      cyl(p,timber,0,1.3,0,.088,.155,2.88,8);
+      cyl(p,brass,0,2.69,0,.111,.114,.085);
+      cyl(p,wood,0,2.91,0,.01,.256,.32,6);
+      for(const i of [-1,1]){
+        const q=node(p,.17*i,2.03+.23*i,.098);q.rotation.z=.067*i;
+        box(q,wood,0,0,0,1.69,.359,.147);
+        box(q,timber,.89*i,0,0,.25,.25,.14).rotation.z=.785;
+        for(const z of [-1,1]){
+          box(q,0xf5dca0,0,0,.079*z,1.18,.041,.016);
+          for(const j of [-1,1])box(q,0xf5dca0,.518*i,.057*j,.081*z,.223,.038,.015).rotation.z=-j*i*.58;
+        }
+      }
+      barrier(o.x,o.z,.18);
+    }else if(o.id==='note'){
+      const flask=node(p,0,.272,0);flask.rotation.z=1.09;
+      cyl(flask,0x366553,0,0,0,.138,.152,.421,12);
+      cyl(flask,0x44796c,0,.25,0,.064,.14,.12);
+      cyl(flask,0x215349,0,.39,0,.059,.063,.17);
+      cyl(flask,brass,0,.448,0,.076,.073,.04);
+      cyl(flask,wood,0,.51,0,.057,.048,.095);
+      cyl(flask,0xead8a4,0,-.013,0,.151,.156,.186,12);
+      cyl(flask,0x653c2d,0,.022,0,.156,.158,.018);
+      ball(flask,0x932922,0,.02,.157,.058,.068,.018);
+    }else if(o.type==='lamp'){
       cyl(p,timber,0,.98,0,.084,.144,2.1);
       cyl(p,brass,0,1.81,0,.36,.25,.16);
       cyl(p,0x423739,0,1.918,0,.256,.256,.081);
@@ -365,6 +423,14 @@ export function buildScene(scene){
       for(let j=0;j<3;j++)cyl(p,j%2?0xddbe80:0x9e3f2a,0,1.244,.284+j*.012,.181-j*.059,.181-j*.059,.031,16).rotation.x=Math.PI/2;
       barrier(o.x,o.z,.28,true);
     }else if(o.id==='den'){
+      const stump=place(scene,o.x,o.z);
+      for(const k of [-1,1]){
+        bar(stump,timber,[0,.64,-.83],[k*.89,.72,-.55],.41,.2);
+        bar(stump,timber,[k*.89,.72,-.55],[k*1.14,.017,.62],.204,.063);
+        bar(stump,timber,[k*1.09,.21,.391],[k*1.61,.03,.43],.089,.033);
+      }
+      cyl(stump,0x463128,0,.54,-.84,.439,.637,1.38);
+      cyl(stump,0x947755,0,1.25,-.84,.422,.422,.034);bake(stump);
       for(let i=0;i<3;i++){
         const x=i*.51-.51;ball(p,0xb59975,x,.357,i%2*.29,.337,.48,.32,1);
         cyl(p,hide,x,.74,i%2*.29,.15,.13,.087,8);cyl(p,0xc6ab83,x,.848,i%2*.29,.156,.085,.133,8);
@@ -394,8 +460,38 @@ export function buildScene(scene){
     }else{box(p,wood,0,.359,0,1.12,.722,.721);for(let i of [-1,1])box(p,brass,i*.377,.368,0,.127,.757,.773)}
     bake(p);
   }
+  const outer=node(scene),upgrade=node(scene);
+  for(const [x,z,x2,z2] of [[-36,0,-36,3],[-36,9,-36,29],[-36,29,-5,31],[4,31,34,29],[34,29,36,4],[-34,-7,-13,-7],[13,-7,22,-7],[-34,-36,-13,-36],[14,-36,34,-36],[-34,-36,-34,-23],[34,-36,34,-23]]){
+    const count=Math.ceil(Math.hypot(x2-x,z2-z)/.76);
+    for(let i=0;i<=count;i++){
+      const u=x+(x2-x)*i/count,v=z+(z2-z)*i/count;
+      if(pathDistance(u,v)<2.06||objects.some(o=>Math.hypot(o.x-u,o.z-v)<1.9))continue;
+      if(blocked(u,v,.47))continue;
+      const a=place(outer,u,v,Math.atan2(z-z2,x2-x));
+      cyl(a,timber,0,.49,0,.079,.119,1.67,7);
+      for(const h of [.46,.91])box(a,wood,0,h,0,.835,.137,.112);
+      barrier(u,v,.23,true);
+      const b=place(upgrade,u,v,a.rotation.y);
+      for(const side of [-1,1]){
+        cyl(b,side>0?timber:wood,side*.174,.83,0,.197,.223,2.171,7);
+        cyl(b,0xb67a4b,side*.174,2.103,0,.006,.2,.386,7);
+      }
+    }
+  }
+  bake(outer);bake(upgrade);
+  const wool=node(scene),ewe=snowdrop(scene);
+  for(let n=0;n<11;n++){
+    const u=7+n*1.28+.57*Math.sin(n*2.17),v=35.6+n*1.17+.54*Math.cos(n*1.45);
+    const size=.12+.036*Math.cos(n*2.4);
+    for(let i=0;i<3;i++){
+      const x=u+i*.11,z=v+.08*Math.sin(i+n);
+      ball(wool,i===2?0xb9ac94:0xefe9c9,x,height(x,z)+.036,z,size*(1-i*.15),size*.55,size*.85,1);
+    }
+  }
+  bake(wool);
   const updateWorks=works(scene),port=harbor(scene,items);
   return {blades,items,river,viewDepth,update(s,t,n){
+    ewe(s,t);upgrade.visible=!!s.flags.stockade;wool.visible=!!s.flags.fleece&&!s.flags.rescuedSheep;
     updateWorks(s,t,n);flame(t);flow(s,t,n);port(s,t,n);
     for(const id in deposits)deposits[id].visible=!(id in s.taken);
   }};

@@ -33,6 +33,8 @@ svg.icon{width:1.4em;height:1.4em;stroke:currentColor;fill:none;stroke-width:1.8
 #editor button,#editor input,#editor .frame{pointer-events:auto}
 .brand,.turn{position:absolute;left:28.6%;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;flex-direction:column;text-shadow:0 2px 6px #041422,0 0 24px #15192190}
 .brand{top:3.2%;color:#fff0c8}
+.magnified .brand{opacity:0}
+.brand{transition:opacity .15s ease}
 .brand .eyebrow{color:#ffe6b4;letter-spacing:.32em;display:flex;align-items:center;gap:1em;font-size:.8rem}
 .brand .eyebrow:before,.brand .eyebrow:after{content:'';width:4.1em;height:1px;background:linear-gradient(90deg,transparent,#f3dca6)}
 .brand .eyebrow:after{transform:rotate(180deg)}
@@ -42,6 +44,12 @@ svg.icon{width:1.4em;height:1.4em;stroke:currentColor;fill:none;stroke-width:1.8
 #editor:before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#040c1c90,transparent 26%);pointer-events:none}
 .turn{bottom:4.1%;gap:.66rem;font-size:.85rem;color:#ffe8b7}
 .turn button{padding:.12em .65em;font-size:1.3rem;background:#0c1e2eba}
+.turn{bottom:1.25%;gap:.3rem}
+#poses{gap:4px;padding:.2rem;background:#101718c7;border:1px solid #97764d99}
+#poses button{font-size:.87rem;padding:.28rem .7rem;border-color:transparent;background:transparent}
+#poses button:is(:hover,[aria-pressed=true]){background:#664626;color:#fff4c2;border-color:#c49b60}
+#pose-time{width:100%;height:.65rem;accent-color:#e9be74;cursor:ew-resize}
+@media(max-height:700px){.turn #poses button{font-size:.82rem;padding:.16rem .44rem}.turn{font-size:.74rem}}
 .frame{border:1px solid #d5ab68a8;box-shadow:0 0 0 4px #0f1c23ba,0 12px 58px #07101675,inset 0 0 55px #030e1585;background:radial-gradient(ellipse at 50% 0%,#284447ed,#10242eF7 57%,#0b1923f9);position:relative;padding:1.65rem 2rem;border-radius:4px;scrollbar-color:#977c52 transparent;scrollbar-width:thin}
 #editor .frame{position:absolute;right:5.7%;top:50%;transform:translateY(-50%);width:clamp(350px,37%,560px);max-height:92%;overflow:auto}
 .heading{display:flex;align-items:center;gap:.9rem}
@@ -189,3 +197,23 @@ button.left{text-align:left}
 .inhand{position:absolute;bottom:calc(100% + .61rem);width:100%;text-align:center;font-size:.81rem;color:#ffe4ac;text-shadow:0 2px 3px black}
 @keyframes pulse{to{opacity:.42}}
 @media(prefers-reduced-motion:reduce){#vignette.fear{animation:none}}
+#reticle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1.6px solid #fff3cc;border-radius:50%;width:var(--gap);height:var(--gap);box-shadow:0 0 4px #160d05,inset 0 0 3px #160d05}
+#reticle:after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:3px;height:3px;border-radius:50%;background:white;box-shadow:0 0 3px black}
+.questBadge{color:#ffd767;font:bold 2.15rem/1.04 Georgia;text-shadow:0 2px 2px #321902,2px 0 #411a02,-2px 0 #411a02,0 0 .58rem #fd9511}
+.contact{display:grid;grid-template-columns:4.85rem 1fr;gap:.88rem;padding:.68em}
+.contact.current{box-shadow:inset 3px 0 #e7bc65;background:#bf914b24}
+.contact canvas{width:100%;border-radius:50%;border:1px solid var(--line);background:radial-gradient(#707367,#12202a)}
+#map{touch-action:none;user-select:none;cursor:grab}
+.wardrobe{display:grid;grid-template-columns:1fr .95fr 1fr;align-items:center;padding:0 3%;background:radial-gradient(closest-side,#53737466,transparent),linear-gradient(90deg,transparent,#09171c80,transparent);border-block:1px solid #c9ab6650}
+.wardrobe canvas{height:clamp(195px,31vh,340px);justify-self:center;max-width:100%;object-fit:contain}
+.wardrobe h3,.wallet,.thing .icon{color:var(--gold)}
+.wardrobe p{margin:.5em 0}
+.wallet{font-size:1.26rem;margin-top:.7em}
+.categories button{padding:.44em}
+.satchel{display:grid;gap:.45rem;grid-template-columns:repeat(auto-fit,minmax(11.9rem,1fr));max-height:23vh;overflow:auto;scrollbar-width:thin}
+.thing{padding:.58em .72em;display:flex;gap:.5em;text-align:left;align-items:center;min-height:3.35em;font-size:.94rem;border:1px solid #b2985d6b;background:#08151c77}
+.thing .icon{width:1.76em;height:1.76em;flex-shrink:0}.thing b{margin-left:auto;color:#f6cb86}
+#modal .wide:has(.wardrobe){padding:1rem 1.65rem;max-height:96vh;width:min(1040px,94vw)}
+@media(max-height:760px){.wardrobe canvas{height:26vh}.wardrobe,.thing{font-size:.87rem}.wardrobe p{margin:.23em 0}.categories,.shortcut{margin:.36rem 0}.shortcut button{min-height:2.4em}}
+#labels .questBadge{font-size:2rem;color:#ffe397}
+#status:empty{display:none}

@@ -9,8 +9,8 @@ export const sleepUntil=(s,h)=>nextHour(s.clock,h)+(s.flags.end==='share'&&h===0
 export const night=t=>t%24<6||t%24>=20;
 export const firstEntry='До темноты надо найти работу и крышу над головой. У южной дороги советуют спросить Раду в «Двух щуках».';
 export function log(s,str){s.journal.unshift(str);if(s.journal.length>60)s.journal.pop()}
-export const newTown=()=>({mill:'idle',deadline:0,finish:0,boards:0,tower:0,order:'',delivery:0,huntBy:0});
-export const millNames={idle:'Вести с запада',siege:'Налёт на лесопилку',burnt:'Сгоревшая лесопилка',repairs:'Ремонт лесопилки',work:'Лесопилка работает'};
+export const newTown=()=>({mill:'idle',deadline:0,finish:0,boards:0,stock:0,tower:0,order:'',delivery:0,huntBy:0});
+export const millNames={cleared:'Пустой двор',staffing:'Сбор артели',idle:'Вести с запада',siege:'Налёт на лесопилку',burnt:'Сгоревшая лесопилка',repairs:'Ремонт лесопилки',work:'Лесопилка работает'};
 export const goods={bow:['Ясеневый лук',2,8],charm:['Оберег из рябины',2,6]};
 export function remaining(s,t){
   const n=Math.max(0,Math.ceil((t-s.clock)*60)),d=Math.floor(n/1440);
@@ -33,9 +33,9 @@ export function startHunt(s){
 }
 export function settleRaid(s,say){
   if(s.town.mill!=='siege'||s.foes.some(e=>e.raid&&e.hp>0))return;
-  Object.assign(s.town,{mill:'work',deadline:0,boards:2});
-  s.trust+=2;s.coins+=20;s.flags.savedMill=true;
-  report(s,'Лесопилка свободна. +20 монет. У Доры уже есть две доски для первого заказа.',say);
+  Object.assign(s.town,{mill:'cleared',deadline:0,boards:0});
+  s.flags.savedMill=true;
+  report(s,'Лесопилка свободна. Сообщите Северу или Доре в Заводи.',say);
 }
 export function order(s,key,say){
   if(!Object.hasOwn(goods,key))return;
@@ -47,6 +47,7 @@ export function order(s,key,say){
 function dawn(s,say){
   const t=s.town,f=s.flags;
   if(t.mill!=='work')return;
+  t.stock=Math.min(8,(t.stock||0)+(f.rescued?3:2));
   t.boards=Math.min(8,t.boards+(f.rescued?3:2));
   if(t.tower<2){
     t.tower++;
@@ -87,7 +88,9 @@ export function advance(s,hours,say=()=>{},fixed=false){
     }
     if(s.clock===morning)dawn(s,say);
     if(t.finish&&s.clock>=t.finish){
-      t.mill='work';t.finish=0;t.boards=1;
+      const starting=t.mill==='staffing';
+      t.mill='work';t.finish=0;t.boards=starting?2:1;
+      if(starting&&hours>=1)delete s.residents.worker;
       report(s,'Дора открыла новую лесопилку. Стройка в Заводи начнётся на рассвете.',say);
     }
   }
@@ -125,7 +128,7 @@ export function rest(s,h,say=()=>{}){
   const id=sleepDream(s);
   if(onWatch(s)&&sleepUntil(s,h)<s.ferry.deadline)expireFerry(s,say);
   advance(s,sleepUntil(s,h)-s.clock,say,true);
-  s.hp=100;s.energy=100+3*Math.floor(s.xp/100);s.motion=s.strike=null;s.shield=s.wardTime=s.guardTime=s.charge=s.riposte=0;
+  s.hp=100;s.energy=100+3*Math.floor(s.xp/100)+(s.flags.boots?12:0);s.motion=s.strike=null;s.shield=s.wardTime=s.guardTime=s.charge=s.riposte=0;
   s.mind=Math.max(0,s.mind-55);s.vision=null;s.ominousAt=0;s.nextWhisper=s.seconds+40;
   for(const p of Object.values(s.party))p.cool=0;
   if(id)dream(s,id);

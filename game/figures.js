@@ -1,4 +1,5 @@
 import {hinge,animation} from './movement.js';
+import {paint,part,portrait,handsFor,gear} from './atelier.js';
 import {T,node,tau,skins,hairs,cloths,tint} from './art.js';
 
 const armor=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.48,metalness:.13});
@@ -195,6 +196,9 @@ function roadClothes(torso,body,h,dye,skin,legs,arms){
   m.cuff(strip,1.033,.222,.162,.026);
   m.oval(0x877254,0,1.009,.155,.052,.043,.018);m.oval(hide,0,1.009,.167,.034,.027,.014);
   m.curve(mud,[[-.215,1.512,.109,.035],[-.146,1.419,.172,.037],[-.048,1.283,.166,.035],[.108,1.141,.135,.034],[.186,1.02,.089,.033]],.03,.32);
+  if(h.body){
+    m.rings(linen,[[1.214,.172,.132],[1.271,.192,.148,.01],[1.317,.222,.175,.023],[1.37,.234,.182,.026],[1.416,.227,.162,.019],[1.469,.219,.138,.009]],(p,x,z)=>{p[2]+=Math.max(0,z)*.015*Math.sin(Math.abs(x)*4);return p},24);
+  }
   m.oval(strip,.207,.957,.054,.072,.118,.085);m.oval(mud,.208,1,.106,.08,.063,.045);
   m.rings(worn,[[1.435,.195,.18,0,0,.45],[1.48,.309,.19],[1.55,.252,.166,0,0,1.47],[1.606,.161,.131,0,0,.75]],
     (p,X,Z,v)=>{p[1]-=.073*Z*(1-v)+.048*X;return p});
@@ -211,9 +215,6 @@ function roadClothes(torso,body,h,dye,skin,legs,arms){
     const arm=new Sculpt(fine);
     arm.rings(skin,[[-.605,.053,.054,.083],[-.495,.063,.065,.056],[-.387,.079,.081,.018],[-.249,.083,.086]]);
     arm.rings(linen,[[-.321,.11,.11,0,0,.47],[-.303,.12,.119,0,0,1.1],[-.267,.101,.103],[-.213,.106,.099],[-.115,.115,.118],[.009,.124,.135],[.079,.093,.092],[.102,.021,.027]],(p,X,Z,v)=>{p[3]*=.86+.19*Math.sin(X*14+v*6);return p});
-    arm.oval(skin,0,-.617,.097,.067,.079,.062);
-    for(let j=0;j<4;j++)arm.oval(tint(skin,.7),i*(j-1.6)*.028,-.657,.126,.019,.042,.03);
-    arm.oval(skin,-i*.053,-.606,.145,.024,.059,.022,-i*.65);
     for(let j=0;j<3;j++)arm.cuff(j%2?hide:mud,-.556+j*.035,.068+.004*j,.073+.004*j,.037,.074-j*.009);
     const hand=node(body,i*.261,1.432,0);hinge(hand,arm.finish(hand),-.311);arms.push(hand);
   }
@@ -256,9 +257,22 @@ export function person(parent,h,kind){
   const dye=cloths[h.cloth],skin=orc?tint(0x779449,.64+h.skin*.145):dead?0x928f86:skins[h.skin],dark=tint(dye,.38);
   const plain=!fine&&!orc&&!dead;
   const metal=orc?0x693936:dwarf?0x75392b:elf?0x285e60:dead?0x494958:plain?dye:blue;
-  body.scale.set(orc?1.25:dwarf?1.18:g?.87:1,dwarf?.748:orc?1.109:elf?1.049:1,orc?1.19:1);
-  let cape,weapon,bow;
-  if(h.peasant||fine&&!h.armor)cape=roadClothes(torso,body,h,dye,skin,legs,arms);
+  body.scale.set(orc?1.25:dwarf?1.18:g?.87:1,dwarf?.665:orc?1.109:elf?1.049:1,orc?1.19:1);
+  const colors=paint(skin,hairs[h.hair]??hairs[0],dye,race);
+  const tailored=fine||(h.fighter&&!orc&&!dead);
+  const fitted=h.armor||(h.fighter&&!h.raider);
+  if(h.raider)body.scale.x*=.93;
+  let cape;
+  if(tailored){
+    part(torso,fitted?['Waycoat','Harness','Brigandine']:['Waycoat','Harness'],colors);
+    cape=node(torso);
+    for(const side of [-1,1]){
+      const arm=node(body,side*.224,1.429,0),leg=node(body,side*.114,.945,0);
+      hinge(arm,part(arm,'Sleeve',colors,side>0),-.311);
+      hinge(leg,part(leg,'Boots',colors,side>0),-.434);
+      legs.push(leg);arms.push(arm);
+    }
+  }else if(h.peasant)cape=roadClothes(torso,body,h,dye,skin,legs,arms);
   else {
   const chest=new Sculpt(fine),slim=g?.84:1;
   chest.rings(skin,[[1.46,.158,.104],[1.588,.098,.097],[1.715,.086,.096,.018]]);
@@ -309,9 +323,6 @@ export function person(parent,h,kind){
     arm.rings(metal,[[-.57,.079,.081,.073,0,.51],[-.465,.106,.114,.041],[-.322,.14,.133,0,0,1.17],[-.295,.113,.114,0,0,.61]]);
     for(let j=0;j<3;j++)arm.cuff(j===1?strip:gold,-.542+j*.106,.095+.025*j,.102+.017*j,.042,.063-.03*j);
     if(!plain)arm.jewel(0,-.371,.14,.081);
-    arm.oval(hide,0,-.617,.097,.088,.093,.081);
-    for(let j=0;j<4;j++)arm.oval(strip,i*(j-1.6)*.035,-.66,.127,.024,.052,.04);
-    arm.oval(hide,-i*.061,-.606,.151,.033,.068,.031,-i*.65);
     const hand=node(body,i*.333,1.447,0);hinge(hand,arm.finish(hand),-.311);arms.push(hand);
     const plate=new Sculpt(fine);
     for(let j=plain?2:0;j<3;j++){
@@ -347,35 +358,15 @@ export function person(parent,h,kind){
   chest.finish(torso);
   cape=makeCape(torso,dye,fine);
   }
-  if(fine||orc||dead||h.fighter){
-    const blade=new Sculpt(fine);
-    blade.cuff(hide,0,.029,.029,.389);
-    blade.cuff(gold,-.185,.047,.046,.059);
-    blade.cuff(gold,.173,.05,.05,.053);
-    for(let s of [-1,1]){
-      blade.curve(gold,[[0,.192,0,.056],[s*.104,.164,0,.032],[s*.181,.245,0,.001]]);
-    }
-    blade.rings(0xbce9fd,[[.191,.062,.025],[.316,.086,.034],[.422,.062,.024],[.936,.051,.021],[1.176,0,0]],(p,X,Z,v)=>{p[0]+=.146*v*v;return p},4);
-    blade.jewel(0,.221,.042,.073);
-    if(fine&&!h.sword){
-      for(let j=0;j<blade.colors.length;j+=3){
-        const k=.14+.095*Math.sin(j*3.2);
-        blade.colors[j]=k;blade.colors[j+1]=k*.77;blade.colors[j+2]=k*.62;
-      }
-    }
-    weapon=blade.finish(arms[0].grip);weapon.position.set(0,-.627,.093);weapon.rotation.x=1.76;weapon.rotation.z=.14;
-    if(fine&&!h.sword)weapon.scale.set(.62,.67,.78);
-    if(fine){
-      const arc=new Sculpt(true);
-      for(const i of [-1,1]){
-        arc.curve(strip,[[0,0,0,.036],[.008,i*.187,0,.033],[-.033,i*.44,0,.021],[-.147,i*.579,0,.014],[-.15,i*.679,0,.008]]);
-        arc.curve(bone,[[-.15,i*.66,0],[-.293,0,0]],.004);
-      }
-      arc.cuff(hide,0,.045,.045,.211);
-      bow=arc.finish(arms[1].grip);bow.position.set(0,-.617,.104);bow.rotation.y=-1.52;
-    }
+  const hands=handsFor(arms,h.armor||h.fighter||dead?paint(skin,0,dye,race,true):colors);
+  const kit=fine||orc||dead||h.fighter?gear(torso,h,colors,hands,race):{};
+  const head=orc||dead?makeHead(torso,h,race,fine):portrait(torso,h,race,colors);
+  if(h.raider){
+    const mask=new Sculpt(false);
+    mask.rings(0x482623,[[-.144,.079,.095,.029],[-.103,.091,.109,.029],[-.056,.099,.113,.024],[-.031,.094,.109,.021]],(p,x,z)=>{p[1]+=.019*x+.008*Math.cos(21*x);return p});
+    mask.cuff(0x53221e,.07,.111,.135,.043,-.021);
+    mask.finish(head);
   }
-  const head=makeHead(torso,h,race,fine);
   if(h.healer){
     const c=new Sculpt(true);
     c.rings(0xe4d7b6,[[.045,.171,.171,-.02],[.092,.193,.196,-.016],[.161,.182,.194,-.041],[.238,.146,.15,-.065],[.283,.017,.031,-.112]],
@@ -390,7 +381,18 @@ export function person(parent,h,kind){
     else cap.rings(0xb99859,[[.071,.291,.276],[.087,.299,.278],[.108,.163,.16],[.197,.145,.143],[.225,.001,.001]]);
     cap.finish(head);
   }
-  if(dead&&h.scout){
+  if(dead&&h.riverLost){
+    const strands=new Sculpt(false);
+    strands.oval(0x1d3435,0,.098,-.047,.149,.111,.145);
+    for(let i=0;i<13;i++){
+      const a=.91+i*.365,x=Math.sin(a),z=Math.cos(a),end=-.146-.035*(i%4);
+      strands.curve(i%3?0x254648:0x687952,[[x*.04,.173,z*.069-.02,.029],[x*.117,.109,z*.132-.024,.04],
+        [x*.143,.016,z*.149-.031,.025],[x*.155,end*.65,z*.167,.021],[x*.173,end,z*.187+.021,.002]],.028,.45);
+    }
+    strands.finish(head);
+    body.scale.x*=.88;
+    for(const plate of shoulders)plate.visible=false;
+  }else if(dead&&h.scout){
     const cowl=new Sculpt(false);
     cowl.rings(0x474846,[[.053,.168,.143,-.016],[.076,.177,.156,-.006],[.129,.161,.147,-.008],[.204,.091,.107,-.045],[.235,.002,.003,-.057]]);
     cowl.cuff(0x302d28,.069,.174,.159,.04,-.015);
@@ -409,5 +411,7 @@ export function person(parent,h,kind){
       }
     });
   }
-  return {root,head,arms,legs,body,torso,weapon,animate:animation({body,torso,head,legs,arms,cape,weapon,bow,dead})};
+  const rig={root,head,arms,legs,body,torso,hands,cape,...kit};
+  rig.animate=animation({...rig,dead,player:fine,tailored});
+  return rig;
 }

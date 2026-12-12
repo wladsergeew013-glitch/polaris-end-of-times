@@ -7,7 +7,7 @@ const dark=0x49332b,cut=0xb17e4f;
 export function anvils(group){
   for(const [x,z] of Object.values(stations)){
     const ax=x-.31,az=z+.86;
-    const stand=node(group,ax,height(x,z),az);
+    const stand=node(group,ax,height(x,z),az);stand.scale.y=.665/.748;
     cyl(stand,0x6a4432,0,.148,0,.242,.28,.66,10);
     for(const y of [.13,.38])cyl(stand,0x393844,0,y,0,.271,.272,.048,10);
     box(stand,0x474456,0,.497,0,.488,.087,.33);
@@ -20,10 +20,10 @@ export function anvils(group){
 }
 
 export function cottage(group,[x,z,w,d,a,palette]){
-  const p=node(group,x,height(x,z),z);p.rotation.y=a;
+  const p=node(group,x,height(x,z),z);p.rotation.y=a;p.scale.y=1.18;
   const u=w*.5,v=d*.5,wood=[0x865235,0x714830,0x98603d,0x664332][palette];
   const trim=[0xbc9167,0x81624e,0x53756b,0x874634][palette],straw=palette%2===0;
-  const h=2.67+.12*palette+(w>6?.32:0),rise=u*(straw?.89:.78);
+  const h=2.69+.12*palette+(w>6?.84:0),rise=u*[.94,.654,1.08,.82][palette];
   const beam=(ax,ay,az,bx,by,bz,r,c)=>bar(p,c,[ax,ay,az],[bx,by,bz],r,r,8);
   box(p,0x605449,0,-.52,0,w+.12,1.56,d+.13);
   box(p,dark,0,h*.5,0,w-.09,h,d-.08);
@@ -73,14 +73,46 @@ export function cottage(group,[x,z,w,d,a,palette]){
     window(s*u*.58,1.57,v,0);
   }
   beam(0,h+rise+.21,-v-.84,0,h+rise+.21,v+.84,.181,dark);
-  box(p,dark,0,1.19,v+.194,1.266,2.24,.148);
-  for(let i=-2;i<=2;i++)box(p,tint(wood,.84+.1*Math.cos(i*7)),.205*i,1.193,v+.28,.194,1.94,.09);
-  for(const y of [.57,1.83])box(p,0x392c28,0,y,v+.35,1.07,.076,.084);
+  box(p,dark,0,1.19,v+.194,1.47,2.29,.148);
+  for(let i=-2;i<=2;i++)box(p,tint(wood,.84+.1*Math.cos(i*7)),.246*i,1.193,v+.28,.239,2.06,.09);
+  for(const y of [.57,1.83])box(p,0x392c28,0,y,v+.35,1.235,.076,.084);
   ball(p,0xbaa377,.331,1.13,v+.371,.074);
   for(let k=0;k<2;k++)box(p,wood,0,.19-.154*k,v+.474+k*.33,1.53,.172,.34);
   if(w>5.5){
     for(let s of [-1,1])beam(s*.91,-.65,v+1,s*.91,2.37,v+1,.091,dark);
     box(p,dark,0,2.49,v+.64,2.35,.157,1.55).rotation.x=.24;
+  }
+  // Individual silhouettes for an inn, workshop, herb house and a watch lodge.
+  if(palette===0){
+    for(const side of [-1,1]){
+      const x=side*u*.77;
+      box(p,dark,x,h+.19,v+.67,.121,1.67,.127);
+      beam(x,h+.5,v+.67,x-side*.77,h+1.01,v+.67,.073,trim);
+    }
+    const ledge=w*.614;
+    box(p,wood,0,h-.19,v+.52,ledge,.156,1.19);
+    for(let i=-5;i<=5;i++)box(p,dark,i*ledge/10,h+.107,v+.996,.062,.64,.063);
+    box(p,trim,0,h+.467,v+.99,ledge+.14,.12,.128);
+    if(w>6)for(let i of [-1,1]){
+      const s=node(p,-u*.72,2.38,v+.87);s.rotation.z=.17*i;
+      box(s,dark,0,i*.102,0,1.32,.37,.09);
+      ball(s,0xf2c578,0,i*.119,.07,.39,.078,.054);
+    }
+  }else if(palette===1){
+    const shed=node(p,-u-.18,h*.62,0);
+    box(shed,dark,-.371,.17,0,1.356,.22,d*.712).rotation.z=.34;
+    for(const i of [-1,1])box(shed,wood,-.818,-.867,i*d*.294,.165,2.07,.164);
+    for(let i=0;i<5;i++)beam(-u-.51,.32+i*.243,-v*.48,-u-.51,.32+i*.243,v*.48,.139,cut);
+  }else if(palette===2){
+    for(const side of [-1,1]){
+      box(p,dark,side*u*.65,1.023,v+.424,.984,.257,.41);
+      for(let j=0;j<7;j++)ball(p,j%3===0?0xab6559:0x578358,side*u*.65+(j-3)*.131,1.169+.086*Math.sin(j),v+.423,.124,.143,.193,1);
+    }
+    for(let j=0;j<5;j++)beam((j-2)*.34,2.59,v+.283,(j-2)*.34,2.28+Math.sin(j)*.051,v+.366,.074,0x697342);
+  }else{
+    for(let j=0;j<11;j++)box(p,j%2?0x655852:0x746862,u+.165,j*.336,-.37,.844,.321,1.09);
+    box(p,0x504947,u+.181,3.737,-.37,1.03,.22,1.24);
+    for(const s of [-1,1])beam(s*.75,h+.05,v+.67,-s*.75,h+rise*.74,v+.67,.081,trim);
   }
   const flue=u*.51;
   box(p,0x807064,flue,h+rise-.48,-.38,.651,2.19,.641);

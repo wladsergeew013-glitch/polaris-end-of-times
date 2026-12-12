@@ -1,3 +1,4 @@
+import {resolveTrail} from './track-route.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {stepDream,wake} from '../game/cycle.js';
@@ -93,7 +94,7 @@ test('a witness allows one recovery, including after the archive was explored fi
 test('the order from the south can protect the village or buy a longer vigil, never both',()=>{
   for(const burn of [false,true]){
     const s=prepared();
-    choose(s,'tracks','по следам');choose(s,'den','бечёвку');
+    choose(s,'tracks','по следам');resolveTrail(s);choose(s,'den','бечёвку');
     assert.equal(guide(s,'mail')[2],'south');
     choose(s,'south','Вскрыть');assert.equal(guide(s,'mail')[2],'ost');
     choose(s,'ost','Сверить печати');assert.equal(guide(s,'mail')[2],'guard');

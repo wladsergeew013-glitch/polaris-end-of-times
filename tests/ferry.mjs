@@ -94,12 +94,12 @@ test('only a learned and aimed Spark can cleanse the ferry. Craft, XP and the le
   assert.ok(!s.foes.some(e=>e.drowned&&active(s,e)));
   assert.equal(s.contacts.lina.value,bond+2);
 });
-test('two fast journeys or sleeping through the watch lose the boat and expose the one-time clue',()=>{
+test('remote travel is refused and waiting or sleeping through the watch exposes the one-time clue',()=>{
   const s=job();
   assert.ok(!visibleObject(s,object('tag')));
   assert.equal(ringWatch(s,noop),false);
-  assert.ok(travel(s,'home',noop));assert.ok(onWatch(s));
-  assert.ok(travel(s,'home',noop));assert.equal(s.ferry.phase,'lost');
+  assert.ok(!travel(s,'home',noop));advance(s,1);assert.ok(onWatch(s));
+  advance(s,1);assert.equal(s.ferry.phase,'lost');
   assert.ok(!visibleNPC(s,'ruta'));
   assert.ok(visibleObject(s,object('tag')));assert.equal(guide(s,'ferry')[2],'tag');
   choose(s,'tag','Спрятать');assert.ok(s.flags.tagRead);

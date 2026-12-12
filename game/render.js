@@ -1,3 +1,5 @@
+import {inside} from './interior.js';
+import {traces,spinner} from './traces.js';
 import {T,node,cyl,ball,bake,dispose,beast,rand,tau,cloths} from './art.js';
 import {residentMotion} from './crafts.js';
 import {animal} from './fauna.js';
@@ -48,9 +50,9 @@ export function view(canvas){
   const pollen=new T.Points(motes,new T.PointsMaterial({color:0xffe689,size:.056,transparent:true,opacity:.81}));scene.add(pollen);
   for(const [id,p] of Object.entries(people)){
     const kind=p.race||(['elen','alva'].includes(id)?'elf':['bren','veya'].includes(id)?'dwarf':id==='ork'?'orc':'human');
-    const female=['rada','lina','veya','alva','vera','ursa','mira','dora','herder','ruta'].includes(id);
-    const peasant=!['guard','dan','ruan','sever','ork','ursa','alva','elen','loth','sen'].includes(id);
-    characters[id]=person(scene,{peasant,healer:id==='ruta',hat:['herder','farmer','rada','folk1','worker','dora'].includes(id),fighter:['guard','ruan','dan'].includes(id),armor:!peasant,sword:true,cloth:id==='ruta'?2:p.color,hair:id==='ruta'?0:id==='ruan'?2:kind==='elf'?3:id==='sever'?5:id==='rada'?1:p.color,body:female?1:0,face:['bren','sever','torr','ost','ruan'].includes(id)?2:id==='lina'?1:0,skin:id==='ruta'||id==='ruan'?0:p.color%3,style:['alva','lina','elen','torr'].includes(id)?2:female?1:0},kind);
+    const female=['gateEast','rada','lina','veya','alva','vera','ursa','mira','dora','herder','ruta'].includes(id);
+    const peasant=!['gateEast','gateWest','guard','dan','ruan','sever','ork','ursa','alva','elen','loth','sen'].includes(id);
+    characters[id]=person(scene,{peasant,healer:id==='ruta',hat:['herder','farmer','rada','folk1','worker','dora'].includes(id),fighter:['guard','ruan','dan','gateWest','gateEast'].includes(id),armor:!peasant,sword:true,cloth:id==='ruta'?2:p.color,hair:id==='ruta'?0:id==='ruan'?2:kind==='elf'?3:id==='sever'?5:id==='rada'?1:p.color,body:female?1:0,face:['bren','sever','torr','ost','ruan'].includes(id)?2:id==='lina'?1:0,skin:id==='ruta'||id==='ruan'?0:p.color%3,style:['alva','lina','elen','torr'].includes(id)?2:female?1:0},kind);
     characters[id].act=residentMotion(id,characters[id]);
   }
   const stand=node(scene);
@@ -61,8 +63,10 @@ export function view(canvas){
   bake(stand);
   const halo=new T.Mesh(new T.SphereGeometry(1.38,20,14),new T.MeshBasicMaterial({color:0x68f7fa,opacity:.29,transparent:true,wireframe:true}));scene.add(halo);
   const focus=new T.PointLight(0xffe6ce,4,5);scene.add(focus);
+  const rooms=inside();
   let dreamScene;
   let player,signature='',clock=0,quality=true,duel=0;
+  const prints=traces(scene);
   const specter=beast(scene,true);
   const aura=new T.Mesh(new T.RingGeometry(.79,.87,40),new T.MeshBasicMaterial({color:0xffe39e,side:T.DoubleSide}));
   scene.add(aura);aura.rotation.x=-Math.PI*.5;
@@ -84,7 +88,7 @@ export function view(canvas){
   function ensureEnemies(s){
     if(enemies.length)return;
     for(const e of s.foes){
-      const creature=e.kind==='beast'?animal(scene,e.species):e.boss?beast(scene,true):person(scene,{hair:4,skin:e.kind==='orc'?1:2,face:1,body:0,scout:e.scout,cloth:e.kind==='orc'?2:4,fighter:true},e.kind==='raider'?'human':e.kind);
+      const creature=e.species==='spider'?spinner(scene):e.kind==='beast'?animal(scene,e.species):e.boss?beast(scene,true):person(scene,{hair:4,skin:e.kind==='orc'?1:2,face:1,body:0,scout:e.scout,riverLost:e.ambush,raider:e.kind==='raider',cloth:e.kind==='orc'?2:e.kind==='raider'?5:4,fighter:true},e.kind==='raider'?'human':e.kind);
       const ring=new T.Mesh(new T.RingGeometry(e.boss?1.26:.614,e.boss?1.34:.671,48),new T.MeshBasicMaterial({color:0xff492d,side:T.DoubleSide,transparent:true,opacity:.73}));
       scene.add(ring);ring.rotation.x=-Math.PI*.5;enemies.push({...creature,ring});
     }
@@ -135,6 +139,7 @@ export function view(canvas){
     scene.add(m);
     let point=p=>new T.Vector3(p.x,p.y??height(p.x,p.z)+1.08,p.z);
     const a=point(from),b=point(to||from);
+    if(kind==='arrow'){a.y+=.36;a.x+=Math.cos(from.yaw)*.19;a.z+=Math.sin(from.yaw)*.19}
     if(cut){m.rotation.order='YXZ';m.rotation.set(value==='front'?.37:1.41,-from.yaw,value==='right'?2.9:0);a.y-=.036}
     if(bolt){m.position.copy(a);m.lookAt(b);if(kind==='arrow')m.scale.set(.12,.12,3.4);else m.scale.z=kind==='spark'?1.93:3.74}
     m.position.copy(a);effects.push({m,a,b,life:1,bolt,cut,kind,rate:kind==='arrow'?1/value:bolt?4.7:5.7});
@@ -143,11 +148,12 @@ export function view(canvas){
     let v=new T.Vector3(p.x,p.y!=null?p.y+h-1.55:height(p.x,p.z)+h,p.z).project(camera);
     return v.z<1&&v.z>0&&Math.abs(v.x)<1.07&&Math.abs(v.y)<1.07?[(v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2]:null;
   }
-  function draw(s,dt,editor,rotation,run,swing,blood=true){
+  function draw(s,dt,editor,rotation,run,swing,blood=true,preview=null){
     clock+=dt;const t=clock;
     ensureEnemies(s);
     makeHero(s.hero,s.flags);
     player.root.visible=true;
+    if(s.room&&!editor){rooms(renderer,s,player,run);scene.add(player.root);return}
     if(s.dream&&!editor){
       dreamScene??=arden();dreamScene.draw(renderer,s.dream,player,run);scene.add(player.root);return;
     }
@@ -155,7 +161,7 @@ export function view(canvas){
     const n=editor?0:clamp((Math.cos(phase/24*tau)+.12)*2+.14,0,1);
     sky.material.uniforms.night.value=n;
     sky.material.uniforms.north.value=!editor&&s.flags.book?1:0;
-    valley.update(s,t,n);
+    valley.update(s,t,n);prints(s);
     drips(dt,!editor&&blood);
     const threat=s.flags.end?(s.flags.end==='break'?1:0):s.flags.guard?.28:s.flags.clan?.94:s.flags.oak?.79:s.flags.forge?.58:s.flags.book?.41:s.flags.start?.24:0;
     sky.material.uniforms.top.value=color(0x59748b,0x101425,n);
@@ -175,7 +181,7 @@ export function view(canvas){
     player.root.position.set(x,y+(editor?.23:0),z);
     player.root.rotation.set(0,editor?rotation:s.ferry.hauling?Math.PI-.09:s.motion&&s.motion.kind!=='step'?Math.atan2(s.motion.x,s.motion.z):Math.PI-s.yaw,0);
     if(s.swim&&!editor)player.root.position.y=-1.52;
-    player.animate(t,editor?0:run,editor?0:swing,s);
+    player.animate(t,editor?0:run,editor?0:swing,preview||s);
     const focusTarget=s.foes[s.lock];
     aura.visible=!!focusTarget&&!editor;
     if(aura.visible)aura.position.set(focusTarget.x,height(focusTarget.x,focusTarget.z)+.139,focusTarget.z);
@@ -229,7 +235,7 @@ export function view(canvas){
       const face=dead?e.fall:e.wind>0||dist(e,s)<2&&!e.timid?foeTurn:e.face??foeTurn;
       const slope=dead?Math.atan2(height(e.x-Math.cos(face)*1.62,e.z+Math.sin(face)*1.62)-height(e.x,e.z),1.62):0;
       m.root.rotation.set(0,face,(Math.PI*.5-slope)*fall,'YXZ');
-      m.root.position.set(e.x,height(e.x,e.z)-(e.drowned&&!dead?.97*clamp(1-(s.seconds-s.ferry.moored)/1.07,0,1):0)+fall*(e.boss?.53:animal?e.species==='hare'?.14:.312:.233),e.z);
+      m.root.position.set(e.x,height(e.x,e.z)-(e.ambush&&e.kind==='dead'&&!dead?1.57*clamp(.89-(s.seconds-s.ambushAt),0,1):e.drowned&&!dead?.97*clamp(1-(s.seconds-s.ferry.moored)/1.07,0,1):0)+fall*(e.boss?.53:animal?e.species==='hare'?.14:.312:.233),e.z);
       const since=s.seconds-(e.swingAt??-1),attack=e.wind>0||since<.36;
       const strike=!dead&&attack?{side:'right',duration:.71,t:e.wind>0?.31*(1-e.wind/(e.boss?.97:.72)):.32+since}:null;
       m.animate(dead?e.died:t,dead?0:Math.min(1,(e.moving||0)/(animal?2.45:1.74)),strike?.92:0,{strike,odometer:e.odometer,recoil:Math.max(0,1-(s.seconds-(e.hitAt??-1))*4)});
@@ -245,7 +251,7 @@ export function view(canvas){
     for(let i=effects.length-1;i>=0;i--){
       const e=effects[i];e.life-=dt*e.rate;
       if(e.life<=0){e.m.removeFromParent();e.m.geometry.dispose();e.m.material.dispose();effects.splice(i,1);continue}
-      if(e.bolt){e.m.position.lerpVectors(e.a,e.b,1-e.life);if(e.kind==='arrow')e.m.position.y+=Math.sin(Math.PI*e.life)*.38}
+      if(e.bolt){e.m.position.lerpVectors(e.a,e.b,1-e.life);if(e.kind==='arrow')e.m.position.y+=Math.sin(Math.PI*e.life)*.075}
       else if(e.cut)e.m.rotation.z+=dt*14;
       else e.m.scale.setScalar(e.life*1.45);
       e.m.material.opacity=Math.min(1,e.life*2);
@@ -254,8 +260,10 @@ export function view(canvas){
     if(editor){
       valley.viewDepth.value=0;
       camera.fov=36;
-      const back=Math.max(4.87,6.1/camera.aspect)*(s.hero.race===2?.86:s.hero.race===3?1.12:1);
-      camera.position.set(x+.29,y+1.66,z+back);camera.lookAt(x,y+1.34,z);
+      const zoom=preview?.zoom||0,small=s.hero.race===2;
+      if(canvas.parentElement)document.getElementById('editor')?.classList.toggle('magnified',zoom>.18||preview?.mode==='bow');
+      const back=Math.max(4.97,6.4/camera.aspect)*(small?.865:1)*(preview?.strike?1.243+(preview.strike.side==='front'?.232*Math.sin(rotation)**4:0):1)*(1-.627*zoom);
+      camera.position.set(x+.24,y+(small?1.25:1.58)+.24*zoom,z+back);camera.lookAt(x,y+(small?.911:1.247)+(small?.28:.615)*zoom,z);
       camera.setViewOffset(innerWidth,innerHeight,innerWidth*.214,0,innerWidth,innerHeight);
     }else{
       camera.fov=58;
@@ -280,13 +288,25 @@ export function view(canvas){
       // the hero's shoulder so their own head never covers the scene.
       if(back<1.6){
         player.root.visible=false;
-        lock.y=y+(s.hero.race===2?1.32:s.hero.race===3?2.06:1.75);
+        lock.y=y+(s.swim?.32:s.hero.race===2?1.14:s.hero.race===1?1.815:1.732);
         back=Math.min(back,.18);
       }
       valley.viewDepth.value=back;
       camera.position.copy(lock).addScaledVector(dir,back);
       camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.49);
       if(back>1.6)lock.addScaledVector(shoulder,flank*.498+framing*(.786-.51*duel));
+      if(s.aiming){
+        camera.fov=39;
+        lock.set(x,y+1.53,z);
+        dir.set(-Math.sin(s.yaw)*Math.cos(s.pitch),Math.sin(s.pitch),Math.cos(s.yaw)*Math.cos(s.pitch));
+        const first=back<1.6;
+        if(!first)lock.addScaledVector(shoulder,.62);
+        back=first?.08:Math.min(back,2.1);
+        for(let d=0;d<back;d+=.16)if(blocked(lock.x+dir.x*d,lock.z+dir.z*d,.12,true)){
+          back=.08;lock.set(x,y+1.56,z);player.root.visible=false;break;
+        }
+        camera.position.copy(lock).addScaledVector(dir,back);
+      }
       camera.lookAt(lock);
       // Keep the hero readable when a follower is directly between them and the camera.
       for(const id in characters){
@@ -302,5 +322,43 @@ export function view(canvas){
     shade(s,editor,player,characters,enemies);
     renderer.render(scene,camera);
   }
-  return {draw,makeHero,project,effect,changeDetail,dreamProject:p=>dreamScene?.project(p)};
+  let portraits;
+  // A single small offscreen context serves the inventory and the entire address book.
+  function illustrate(s){
+    const canvases=document.querySelectorAll('canvas[data-actor]');
+    if(!canvases.length)return;
+    if(!portraits){
+      const stage=new T.Scene(),lens=new T.PerspectiveCamera(26,1,.01,20);
+      const screen=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
+      const sun=new T.DirectionalLight(0xffedcd,2.1),rim=new T.DirectionalLight(0x9fe5ff,3);
+      sun.position.set(-2,3,3);rim.position.set(1,1,-1);
+      stage.add(sun,rim,new T.HemisphereLight(0xfff5e8,0xcca586,1.66));
+      portraits={stage,lens,screen,cache:new Map()};
+    }
+    const {stage,lens,screen,cache}=portraits;
+    for(const canvas of canvases){
+      const id=canvas.dataset.actor,hero=id==='player';
+      const ctx=canvas.getContext('2d');
+      if(!hero&&cache.has(id)){ctx.drawImage(cache.get(id),0,0);continue}
+      const actor=hero?player:characters[id];
+      if(!actor)continue;
+      if(hero)actor.animate(0,0,0,{...s,sheathed:true,strike:null,motion:null,guardBlend:0,swim:false,lock:-1,ready:0});
+      // Cloning a skinned mesh alone leaves its bones bound to the world rig.
+      const model=hero?actor.root:actor.head.clone();
+      const saved=hero?{parent:model.parent,rotation:model.rotation.clone(),position:model.position.clone(),visible:model.visible}:null;
+      model.visible=true;model.rotation.set(0,hero?-.27:.24,0);model.position.set(0,0,0);
+      if(!hero)model.scale.setScalar(1);
+      stage.add(model);
+      const y=hero?.99:.056;
+      lens.position.set(0,y+.045,hero?4.7:1.04);lens.lookAt(0,y,0);
+      lens.aspect=canvas.width/canvas.height;lens.updateProjectionMatrix();
+      screen.setSize(canvas.width,canvas.height,false);screen.render(stage,lens);
+      ctx.drawImage(screen.domElement,0,0);stage.remove(model);
+      if(hero){
+        model.position.copy(saved.position);model.rotation.copy(saved.rotation);model.visible=saved.visible;
+        saved.parent.add(model);model.updateMatrixWorld(true);
+      }else cache.set(id,canvas);
+    }
+  }
+  return {draw,makeHero,illustrate,project,effect,changeDetail,sight:()=>({origin:camera.position,dir:camera.getWorldDirection(new T.Vector3())}),dreamProject:p=>dreamScene?.project(p)};
 }

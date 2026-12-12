@@ -16,7 +16,7 @@ export function soundscape(ctx,noise,ping){
     return amp.gain;
   }
   const air=bed(282,.92,.72),river=bed(1530,.49,1.05);
-  let sampleAt=0,lull=false,step=0,call=0,smith=0;
+  let sampleAt=0,lull=false,step=0,lastFoot=-1,call=0,smith=0;
   function trill(t,hz,end,vol,duration){
     const src=ctx.createOscillator(),gain=ctx.createGain();
     src.frequency.setValueAtTime(hz,t);src.frequency.exponentialRampToValueAtTime(end,t+duration);
@@ -34,12 +34,13 @@ export function soundscape(ctx,noise,ping){
     }
     if(quiet)return;
     const wood=!s.dream&&(dock(s.x,s.z)||bridges.some(x=>Math.abs(x-s.x)<2.3&&Math.abs(s.z+11)<5));
-    if(!s.motion&&(step+=walked)>(s.swim?1.64:.88)){
-      step=0;
+    if(s.motion||walked<=0)step=0;
+    else if((step+=walked)>(s.swim?1.84:1.55)&&t-lastFoot>.315){
+      step=0;lastFoot=t;
       const pitch=.88+.24*Math.random();
       if(s.swim)noise(1600*pitch,380,.45,.11);
-      else if(wood){noise(350,137,.16,.17,true);ping(116*pitch,.14,'sine',.032)}
-      else {noise(410*pitch,80,.145,.096,true);noise(s.dream?3200:1350,640,.191,.043)}
+      else if(wood){noise(310*pitch,121,.131,.083);ping(101*pitch,.11,'sine',.015)}
+      else {noise(287*pitch,91,.115,.045);noise(s.dream?1500:820*pitch,423,.12,.016)}
     }
     if(s.dream)return;
     const forge=s.residents.bren;

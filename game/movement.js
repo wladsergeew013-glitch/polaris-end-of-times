@@ -1,7 +1,8 @@
 import {T,node,tau} from './art.js';
+import {duel} from './duel.js';
 
 const clamp=x=>Math.min(1,Math.max(0,x));
-const ease=x=>x*x*(3-2*x);
+const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
 // Two bones per limb. Blend the sleeve or boot through the joint and carry
 // anything in the hand with the forearm, including the orientation of the grip.
 export function hinge(parent,source,y){
@@ -21,57 +22,33 @@ export function hinge(parent,source,y){
   const grip=node(lower,0,-y,0);
   parent.joint=lower;parent.grip=grip;
 }
-const slash=[
-  // time / turn / reach / sweep / elbow / blade x y z / weight shift
-  [0,0,-.24,-.14,-.27,-.32,-.4,.85,0],
-  [.19,-.52,-.72,-.9,-1.12,-.86,.89,-.75,-.10],
-  [.30,-.69,-1.14,-1.02,-.88,-1,.78,-.56,-.11],
-  [.45,.24,-1.46,.01,-.16,.06,.02,1,.20],
-  [.60,.83,-1.12,.83,-.47,.96,-.44,-.01,.31],
-  [.71,.71,-.86,.94,-.65,.84,-.61,-.23,.24],
-  [1,0,-.24,-.14,-.27,-.32,-.4,.85,0]
-];
-const thrust=[
-  [0,0,-.24,-.14,-.27,-.32,-.4,.85,0],
-  [.24,-.64,.21,-.19,-1.62,.08,.08,1,-.18],
-  [.413,.36,-1.49,.18,-.07,-.12,.02,1,.34],
-  [.56,.38,-1.47,.18,-.09,-.12,.02,1,.36],
-  [.78,-.21,-.3,-.08,-1.14,.02,-.12,1,.07],
-  [1,0,-.24,-.14,-.27,-.32,-.4,.85,0]
-];
-function sample(frames,t){
-  let j=1;while(j<frames.length-1&&frames[j][0]<t)j++;
-  const a=frames[j-1],b=frames[j],v=clamp((t-a[0])/(b[0]-a[0]));
-  const k=.48*v+.52*ease(v);
-  return a.map((f,i)=>f+(b[i]-f)*k);
-}
-export function animation({body,torso,head,legs,arms,cape,weapon,bow,dead}){
-  const axis=new T.Vector3(0,1,0),aim=new T.Vector3(),q=new T.Quaternion();
+export function animation(rig){
+  const {body,torso,head,legs,arms,cape,dead}=rig;
+  const fight=duel(rig);
   const [a,b]=arms,[l,r]=legs;
   torso.add(a,b);
   return function pose(t,run=0,swing=0,s={}){
-    const phi=s.odometer!=null?s.odometer*(dead?4.7:3.58):t*9;
+    const phi=s.odometer!=null?s.odometer*(dead?3.78:2.62):t*9;
+    const heft=ease(run),hurry=ease((run-.56)/.44);
     const stride=Math.sin(phi)*run,load=Math.abs(stride);
-    body.position.set(0,-load*.047,0);body.rotation.set(0,0,0);
-    torso.rotation.set(dead?.13:run*.055,stride*.129+Math.sin(t*1.35)*.027,dead?.067*Math.sin(phi*.5):stride*.027);
-    torso.position.y=Math.sin(t*2.7)*.009;
+    body.position.set(Math.sin(phi+.29)*run*.022,-.019*heft-.04*heft*Math.cos(phi*2+.23)+.033*hurry,0);body.rotation.set(0,0,0);
+    torso.rotation.set(dead?.073:run*.038,stride*.102+Math.sin(t*1.35)*.027,dead?.044*Math.sin(phi*.5):stride*.023);
+    torso.position.set(0,Math.sin(t*2.7)*.008,0);
     head.rotation.set(dead?.19:.018*Math.cos(t*2),.059*Math.sin(t*1.563)-stride*.066,dead?-.19:.019*Math.cos(t));
     cape.rotation.x=Math.sin(t*3)*.035+run*.243;
     for(let i=0;i<2;i++){
-      const side=i?1:-1,k=(i?-1:1)*stride;
-      const flex=Math.pow(Math.max(0,-side*Math.cos(phi)),2)*run;
-      legs[i].rotation.set(k*(dead?.47:.60)-.36*flex-.06,side*.11,side*.088);
-      legs[i].joint.rotation.x=.11+flex*(dead?.87:1.04);
-      arms[i].rotation.set(-k*.47-(dead?.67:.19),0,side*(dead?.31:.18),'YXZ');
-      arms[i].joint.rotation.x=-.24-.45*run-(dead?.22:0);
+      const side=i?1:-1,phase=phi+(i?Math.PI:0),sine=Math.sin(phase),push=Math.cos(phase);
+      const gait=Math.min(1,run*1.45)*(dead&&i?.86:1);
+      const recovery=Math.max(0,push),reach=Math.max(0,sine);
+      const bend=.079+gait*(.11+.63*recovery**2+.23*reach+.42*hurry*Math.max(0,Math.cos(phase+.56))**2);
+      legs[i].rotation.set(-sine*gait*(.46+.22*hurry)-.48*bend,side*(.115-.068*gait),side*(.077-.044*gait));
+      legs[i].joint.rotation.x=bend;
+      arms[i].rotation.set(sine*gait*.54+(dead?-.38:.082)-.197*hurry,0,side*(dead?.205:.126),'YXZ');
+      arms[i].joint.rotation.x=-.188-.415*gait-.547*hurry-(dead?.219:0);
     }
     const mode=s.mode||'blade',m=s.motion;
-    if(weapon)weapon.visible=mode==='blade'&&!s.swim&&m?.kind!=='roll';
-    if(bow)bow.visible=mode==='bow'&&!m&&!s.swim;
-    aim.set(-.37,-.42,.84);
+    fight(t,run,stride,s,swing);
     if(s.ferry?.hauling){
-      if(weapon)weapon.visible=false;
-      if(bow)bow.visible=false;
       const a=s.ferry.rope*tau*3;
       torso.rotation.set(.25+.094*Math.cos(a),.12*Math.sin(a),0);
       body.position.y-=.077+.039*Math.cos(a);
@@ -82,36 +59,10 @@ export function animation({body,torso,head,legs,arms,cape,weapon,bow,dead}){
         arms[i].joint.rotation.x=-.69-.49*Math.sin(turn);
         legs[i].rotation.x=-.27+i*.32;legs[i].joint.rotation.x=.47-i*.27;
       }
-    }else if(s.strike){
-      const strike=s.strike,t=clamp(strike.t/strike.duration),sign=strike.side==='right'?-1:1;
-      const [,turn,pitch,across,elbow,x,y,z,shift]=sample(strike.side==='front'?thrust:slash,t);
-      torso.rotation.y=sign*turn;torso.rotation.x+=Math.max(0,shift)*.45;
-      head.rotation.y=-sign*turn*.71;
-      const f=Math.sin(t*Math.PI);
-      a.rotation.set(pitch,0,sign*across+(sign<0?-.29+.19*f:0),'YXZ');a.joint.rotation.x=elbow;
-      b.rotation.set(-.16+.63*f,-.2*f,.24+.53*f);b.joint.rotation.x=-.33-.96*f;
-      aim.set(x*(sign<0?1-2*clamp(f*2):1),y,z);
-      body.position.z=shift*.62;body.position.y-=f*.079;
-      r.rotation.x-=.4*f;l.rotation.x+=.26*f;r.joint.rotation.x+=.46*f;
-    }else if(s.guardTime>0){
-      torso.rotation.y=-.34;torso.rotation.x=.097;
-      a.rotation.set(-.69,.11,.44);a.joint.rotation.x=-1.24;
-      b.rotation.set(-.77,0,-.42);b.joint.rotation.x=-1.08;aim.set(.86,.61,.05);
-      r.rotation.x-=.34;r.joint.rotation.x+=.56;body.position.y-=.064;
-    }else if(mode==='bow'&&bow){
-      const f=s.charge||0;
-      b.rotation.set(-.54-.94*f,.52*f,.13);b.joint.rotation.x=-.17;
-      a.rotation.set(-.32-.33*f,0,-.73*f);a.joint.rotation.x=-.6-1.64*f;
-      bow.rotation.z=1.23+.355*f;torso.rotation.y=-.61*f;
-    }else if(mode!=='blade'){
-      a.rotation.x=-.73-swing;b.rotation.x=-.89-swing;
-    }else if(swing){
-      a.rotation.x-=swing*1.26;a.rotation.z-=swing*.61;torso.rotation.y+=swing*.54;
-      aim.set(-.44,.68,1);
-    }
-    if(weapon){
-      q.copy(a.quaternion).multiply(a.joint.quaternion).invert();
-      weapon.quaternion.setFromUnitVectors(axis,aim.normalize().applyQuaternion(q));
+    }else if(mode!=='blade'&&mode!=='bow'&&!m){
+      a.rotation.set(-.37-swing*.91,.15,-.201,'YXZ');a.joint.rotation.x=-.56-.19*swing;
+      b.rotation.set(-.16-.24*swing,-.31,.27,'YXZ');b.joint.rotation.x=-.29-.67*swing;
+      torso.rotation.y+=swing*.33;
     }
     if(s.recoil>0){torso.rotation.x-=s.recoil*.19;head.rotation.x-=s.recoil*.32}
     if(s.swim){
@@ -124,13 +75,18 @@ export function animation({body,torso,head,legs,arms,cape,weapon,bow,dead}){
     }else if(m){
       const v=clamp(m.t/m.duration),amount=Math.sin(Math.PI*v);
       if(m.kind==='roll'){
-        const f=ease(clamp(v/.31))*ease(clamp((1-v)/.31)),angle=tau*(v-.067*Math.sin(v*tau)),h=body.scale.y*.91;
-        body.rotation.set(angle,0,-.19*f,'ZXY');
-        body.position.set(0,h*(1-Math.cos(angle))+.085*f,-h*Math.sin(angle));
-        torso.rotation.x=.46*f;head.rotation.x=1.04*f;
+        // A tuck around one shoulder, with a low arc instead of a full-height pivot.
+        const f=ease(v/.24)*ease((1-v)/.29),a=tau*ease((v-.055)/.89);
+        const h=.923*body.scale.y,rad=.525*body.scale.y;
+        body.rotation.set(a,-.205*f,-.327*f,'YXZ');
+        const center=new T.Vector3(0,h,-.111*f).applyEuler(body.rotation);
+        body.position.set(-center.x,h+(rad-h)*f+.127*Math.sin(Math.PI*v)-center.y,-center.z);
+        torso.rotation.set(.072+.88*f,.213*f,-.139*f);
+        torso.position.set(-.062*f,.39*f,-.671*f);
+        head.rotation.x=.886*f;
         for(let i=0;i<2;i++){
-          legs[i].rotation.x=-f*(1.91+i*.2);legs[i].joint.rotation.x=2.16*f;
-          arms[i].rotation.set(-1.04*f,0,(i?1:-1)*.22);arms[i].joint.rotation.x=-1.66*f;
+          legs[i].rotation.x=-.06-f*(1.71+i*.32);legs[i].joint.rotation.x=.11+2.03*f;
+          arms[i].rotation.set(-.08-(1.26+i*.23)*f,.22*f,(i?1:-1)*.177);arms[i].joint.rotation.x=-.233-1.42*f;
         }
       }else if(m.kind==='jump'){
         body.position.y=3.82*v*(1-v);torso.rotation.x=.23*amount;

@@ -1,6 +1,8 @@
 * text=auto eol=lf
 *.png binary
 *.ico binary
+*.blend binary
+game/atelier-data.js -diff linguist-generated=true
 *.mp4 binary
 game/vendor/* -text -whitespace
 licenses/* -text -whitespace

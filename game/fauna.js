@@ -1,4 +1,4 @@
-import {node,ball,bar,tint,bake,beast} from './art.js';
+import {node,ball,bar,tint,bake,beast,tau} from './art.js';
 
 export function animal(scene,species){
   if(species==='boar')return beast(scene);
@@ -13,7 +13,17 @@ export function animal(scene,species){
   const head=node(root,0,h+(deer?.79:hare?.39:.331),hare?.526:.725);
   bar(body,fur,[0,h,.32],[0,head.position.y,.71],.32,.19,9);
   ball(head,fur,0,0,0,.24,.254,.32,1);
-  ball(head,pale,0,-.076,.234,.172,.143,hare?.12:.29,1);
+  const wolf=!deer&&!hare,jaw=node(head,0,-.133,.138);
+  ball(head,pale,0,wolf?-.047:-.076,.234,.172,wolf?.095:.143,hare?.12:.29,1);
+  if(wolf){
+    ball(jaw,dark,0,-.038,.171,.128,.057,.198,1);
+    ball(jaw,0x9f4b4c,0,.001,.171,.083,.024,.153,1);
+    for(const side of [-1,1]){
+      bar(head,0xffe6bc,[.08*side,-.11,.393],[.081*side,-.208,.401],.029,.003);
+      bar(jaw,0xf5dfb6,[.068*side,-.029,.272],[.061*side,.043,.292],.021,.003);
+    }
+    bake(jaw);
+  }
   ball(head,0x211e26,0,-.034,hare?.329:.491,.091,.073,.064,1);
   for(const a of [-1,1]){
     ball(head,0x191320,a*.162,.049,.203,.053,.044,.061,1);
@@ -31,8 +41,10 @@ export function animal(scene,species){
       const leg=node(root,a*.18,h-.08,j*.477-.065),len=h-.09,k=j===1?.054:-.149;
       ball(leg,fur,0,-.108,0,.132,.247,.159,1);
       bar(leg,fur,[0,0,0],[0,-len*.51,k],.126,deer?.054:.082);
-      bar(leg,dark,[0,-len*.51,k],[0,-len+.046,.02],deer?.048:.072,.054);
-      ball(leg,0x392c32,0,-len+.066,.067,.082,.08,deer?.094:.131,1);bake(leg);legs.push(leg);
+      bake(leg);
+      const shin=node(leg,0,-len*.51,k);
+      bar(shin,dark,[0,0,0],[0,-len*.49+.046,.02-k],deer?.048:.072,.054);
+      ball(shin,0x392c32,0,-len*.49+.066,.067-k,.082,.08,deer?.094:.131,1);bake(shin);legs.push({leg,shin});
     }
   }
   const tail=node(root,0,h+.073,-.788);
@@ -42,11 +54,21 @@ export function animal(scene,species){
     bar(tail,fur,[0,-.219,-.421],[0,-.47,-.81],.184,.038);
   }
   bake(head);bake(body);bake(tail);
-  return {root,animate(t,run,bite,s={}){
-    const phi=(s.odometer||0)*(hare?6.6:deer?2.54:4.12);
-    legs.forEach((v,i)=>v.rotation.x=Math.sin(phi+(hare?i%2:i===1||i===2?1:0)*Math.PI)*run*.61);
-    const leap=run*Math.abs(Math.cos(phi))*(hare?.26:.06);
-    body.position.y=leap;head.rotation.x=.14*Math.sin(t*2)-bite*.33;
-    head.position.y=h+(deer?.79:hare?.39:.33)+leap;tail.rotation.y=.27*Math.sin(t*4);
+  return {root,jaw,legs,animate(t,run,bite,s={}){
+    const phi=(s.odometer||0)*(hare?8.1:deer?2.77:4.15),speed=Math.min(1,run*2.15);
+    const v=s.strike?Math.min(1,s.strike.t/s.strike.duration):0;
+    const snap=wolf&&bite?Math.sin(v*Math.PI)**2:0;
+    const leap=speed*(hare?.26:.068)*Math.sin(phi)**2;
+    legs.forEach(({leg,shin},i)=>{
+      const phase=phi+(hare?i%2:i===1||i===2?1:0)*Math.PI;
+      const fold=(i%2?1:-1)*Math.pow(Math.max(Math.cos(phase),0),2)*speed*.98;
+      leg.rotation.x=Math.sin(phase)*speed*.594-.48*fold-.21*snap;
+      shin.rotation.x=fold;leg.position.y=h-.08+leap*.52;
+    });
+    body.position.set(0,leap+.067*snap,.156*snap);body.rotation.x=-snap*.112;
+    head.position.set(0,h+(deer?.79:hare?.39:.331)+leap-.206*snap,(hare?.526:.725)+.281*snap);
+    head.rotation.x=.081*Math.sin(t*2)-.245*Math.sin(v*tau)*bite+.17*snap;
+    jaw.rotation.x=wolf?(.075+.028*Math.sin(t*2)+bite*.81*Math.sin(Math.PI*Math.min(1,v/.54))**2):0;
+    tail.rotation.y=.27*Math.sin(t*4);
   }};
 }

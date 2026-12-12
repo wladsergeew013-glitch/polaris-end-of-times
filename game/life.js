@@ -12,12 +12,12 @@ const homes={
   dora:[[-17,18],[-18,23],[-16,22]],veya:[[-21,7],[-23,9],[-19,7]],sever:[[3,-2],[2,2],[4,-4]],
   folk1:[[6,12],[0,9],[-4,11],[2,16]],mira:[[-7,12],[-3,14],[-7,10]],dan:[[20,3],[30,-2],[24,4]]
 };
-export const defending=id=>['guard','dan','ruan','sever','elen','ork','lina','bren','veya'].includes(id);
+export const defending=id=>['gateWest','gateEast','guard','dan','ruan','sever','elen','ork','lina','bren','veya'].includes(id);
 export function mood(v){return v<=-3?'Вражда':v<0?'Недоверие':v>=5?'Дружба':v>=2?'Доверие':v===1?'Симпатия':'Нейтрально'}
 export function notice(s,id,pos){
   const n=s.contacts[id]??={value:0,events:[],met:false};
   if(n.at==null||s.clock-n.at>=.012||dist(n,pos)>.8){
-    n.x=pos.x;n.z=pos.z;n.at=s.clock;n.where=region(n);
+    n.x=pos.x;n.z=pos.z;n.at=s.clock;n.where=region(n);n.activity=pos.activity||'В пути';
   }
   return n;
 }
@@ -47,10 +47,11 @@ export function citizenDestination(s,id){
   if(id==='lina'&&f.end==='break')return point(-2,10);
   if(id==='sever'&&f.end)return point(...({keep:[0,-32],share:[-6,11],break:[1,-6]})[f.end]);
   if(id==='folk3'&&s.town.tower===2&&t>=18)return point(-3.2,-6);
+  if(id==='worker'&&s.town.mill==='staffing')return point(-76,30);
   if(id==='worker'||id==='sava'){
     if(t<5||t>=18)return id==='sava'?point(-16,20):point(-19,22);
     if(id==='sava')return s.town.mill==='work'?point(-80,31):point(-16,20);
-    return s.town.mill==='repairs'||t<11?point(-76,30):point(-3.25,-4.2);
+    return t<12?point(-76,30):point(-80,30);
   }
   if(id==='guard'&&s.town.tower===2&&night(t))return point(-3,-6);
   if(night(t)&&['rada','folk1','folk3','farmer','herder','veya','elen','bren','alva'].includes(id)){
@@ -129,6 +130,8 @@ export function walkTo(p,goal,speed,dt,stop=.32){
 const chats=[
   ['rada','Лина, ты сына на воде не видела?','lina','Вижу только фонарь. Яр бы ответил.'],
   ['rada','Март, опять в мешке муки не хватает.','folk1','Мыши, хозяйка. С кулак каждая!'],
+  ['herder','Лука, на выпасе снова повалена изгородь.','farmer','Скоро принесу жерди, Ася.'],
+  ['folk1','С востока подуло. Паром опять встанет.','rada','Оставь две буханки Лине. Ночь будет долгой.'],
   ['elen','Тише. Из-под земли будто звон идёт.','folk3','А у нас колокол с ночи на замке.'],
   ['bren','Вея, где хорошая медь?','veya','На старой дороге. Только не ходи один.'],
   ['dora','Стай, лес нужен к утру.','worker','Я дотемна доработаю, хозяйка.'],
@@ -136,13 +139,14 @@ const chats=[
 ];
 export function tickLife(s,dt,fx,hurt){
   const time=s.seconds;
+  s.heard??={};
   const pulse=time>=(s.lifeAt||0);
   if(pulse)s.lifeAt=time+.32;
   for(const [id,n] of Object.entries(people)){
     if(!visibleNPC(s,id)||s.party[id])continue;
     const p=s.residents[id]??={...citizenDestination(s,id),face:0};
     const range=dist(p,s);
-    const responding=id==='lina'&&s.flags.told&&(!s.flags.lit||onWatch(s))||id==='guard'&&s.ferry.alarm&&onWatch(s)||id==='ruta'&&dist(p,citizenDestination(s,id))>.5;
+    const responding=id==='worker'&&s.town.mill==='staffing'||id==='lina'&&s.flags.told&&(!s.flags.lit||onWatch(s))||id==='guard'&&s.ferry.alarm&&onWatch(s)||id==='ruta'&&dist(p,citizenDestination(s,id))>.5;
     if(pulse||!p.dest){
       p.dest=citizenDestination(s,id);
       const e=range<36?s.foes.filter(e=>active(s,e)&&!e.timid&&dist(e,p)<(defending(id)?9:7)&&dist(e,s)<28&&(!e.drowned||id==='lina'||id==='guard'&&s.ferry.alarm)).sort((a,b)=>dist(p,a)-dist(p,b))[0]:null;
@@ -195,16 +199,16 @@ export function tickLife(s,dt,fx,hurt){
   }
   for(const [a,text,b,reply] of chats){
     const p=s.residents[a],q=s.residents[b];
-    if(p&&q&&!p.alarm&&!q.alarm&&!s.party[a]&&!s.party[b]&&dist(p,q)<8&&dist(p,s)<11&&s.lastChat!==a){
-      fx('speech',a,text);s.lastChat=a;s.reply={id:b,line:reply};s.nextChat=time+4.4;return;
+    if(p&&q&&!p.alarm&&!q.alarm&&!s.party[a]&&!s.party[b]&&dist(p,q)<8&&dist(p,s)<11&&(s.heard[text]||0)<=time&&!(s.flags.den&&a==='rada'&&b==='folk1')){
+      fx('speech',a,text);s.heard[text]=time+205;s.reply={id:b,line:reply};s.nextChat=time+4.4;return;
     }
   }
-  s.nextChat=time+5;s.lastChat='';
+  s.nextChat=time+5;
 }
 export const xpLevel=s=>1+Math.floor(s.xp/100);
 export function reward(s,e,fx,bystander){
   e.died=s.seconds;e.wind=0;e.fall=Math.atan2(s.x-e.x,s.z-e.z);
-  e.loot=e.kind==='beast'?{pelts:e.species==='hare'?1:2}:e.boss?{ore:6,coins:20}:{ore:1,coins:3};
+  e.loot=e.species==='spider'?{silk:1}:e.kind==='beast'?{pelts:e.species==='hare'?1:2}:e.boss?{ore:6,coins:20}:{ore:1,coins:3,scrap:1};
   const earned=bystander&&!e.tagged?0:e.boss?100:e.timid?3:e.kind==='beast'?12:20;
   return gainExperience(s,earned);
 }
@@ -213,9 +217,15 @@ export function gainExperience(s,earned){
   if(xpLevel(s)>before){s.potion++;log(s,'Уровень '+xpLevel(s)+' · получено зелье, максимальный запас сил вырос на 3.')}
   return earned;
 }
-export function loot(s,e,say){
+export function loot(s,e,say,key='all'){
   if(e.hp>0||!e.loot||e.looted||dist(s,e)>2.7)return;
   const found=[];
-  for(const [k,n] of Object.entries(e.loot)){s[k]+=n;found.push(({pelts:'Шкура',ore:'Медь',coins:'Монеты'})[k]+' +'+n)}
-  e.looted=true;say(found.join(' · '));
+  for(const [k,n] of Object.entries(e.loot)){
+    if(key!=='all'&&key!==k)continue;
+    if(k==='pelts'&&!s.flags.knife){say('Нужны нож и навык свежевания. Поговорите с Асей');continue}
+    s[k]=(s[k]||0)+n;delete e.loot[k];
+    if(k==='pelts')train(s,'gather',2,say);
+    found.push(({pelts:'Шкура',ore:'Медь',coins:'Монеты',scrap:'Пояс',silk:'Паучий шёлк'})[k]+' +'+n);
+  }
+  e.looted=!Object.keys(e.loot).length;if(found.length)say(found.join(' · '));
 }

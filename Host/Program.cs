@@ -17,7 +17,8 @@ internal static class Program
             return;
         }
         if(args.SequenceEqual(["--cad-check"])){CadLaunch.Start(true);return;}
-        bool test=args.SequenceEqual(["--smoke"]);
+        bool test=args.SequenceEqual(["--smoke"])||args.SequenceEqual(["--smoke-poses"])||
+            args.SequenceEqual(["--smoke-exit"])||args.SequenceEqual(["--smoke-discard"]);
         using var mutex=new Mutex(true,test?"Local\\LastBell.Smoke":"Local\\LastBell.Preview4",out bool fresh);
         ApplicationConfiguration.Initialize();
         if(!fresh){ MessageBox.Show("Игра уже запущена. Переключитесь в её окно через Alt+Tab.","Полярис. Конец времён");return; }
@@ -40,6 +41,7 @@ internal sealed class GameWindow : Form
     readonly Speech speech=new();
     readonly string data;
     readonly bool test;
+    readonly bool exitTest=Environment.GetCommandLineArgs().Any(a=>a is "--smoke-exit" or "--smoke-discard");
     bool fullscreen,closing,ready;
     FormWindowState previous;
     Rectangle windowed;
@@ -66,9 +68,12 @@ internal sealed class GameWindow : Form
     }
     async Task RequestClose()
     {
-        try { await web.ExecuteScriptAsync("window.flushProgress?.()").WaitAsync(TimeSpan.FromSeconds(2)); }
-        catch(Exception) { /* the periodic checkpoint remains available */ }
-        closing=true; Close();
+        try {
+            var result=await web.ExecuteScriptAsync("window.confirmExit?.()").WaitAsync(TimeSpan.FromSeconds(4));
+            if(result=="true")return;
+        }catch(Exception){ /* fallback if the renderer is unavailable */ }
+        if(MessageBox.Show(this,"Игра не отвечает. Выйти без сохранения?",Text,MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes){closing=true;Close();}
     }
     void Toggle()
     {
@@ -173,6 +178,58 @@ internal sealed class GameWindow : Form
                 return;
             }
         }
+        if(exitTest){
+            int count=saves.List().Length;
+            await Click("start");await Click("road");await Task.Delay(490);await Shot("road");
+            await Key("KeyM");await Click("site-home");
+            await Check(false,"!!document.querySelector('[data-do=jump-home]')","Road teleport");
+            await web.ExecuteScriptAsync("(()=>{const c=document.querySelector('#map'),b=c.getBoundingClientRect();c.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:b.x+b.width*.2,clientY:b.y+b.height*.48}))})()");
+            await Check(true,"!!document.querySelector('[data-do=unpin]')","No map pin");await Click("zoom-in");
+            await Click("track-mill");
+            await Check(true,"document.getElementById('map').viewport.zoom>1","Map selection reset zoom");
+            await Click("close");await Key("KeyH");await Task.Delay(150);
+            await Check(true,"document.querySelector('.inhand').innerText.includes('Убрано')","Sheath failed");
+            Close();await Task.Delay(360);
+            await Check(true,"!!document.querySelector('[data-do=saveExit]')","Window close not intercepted");
+            await Click("close");await Task.Delay(240);
+            await web.ExecuteScriptAsync("window.flushProgress?.()");
+            await Task.Delay(240);
+            if(saves.List().Length!=count)throw new Exception("Unwanted autosave");
+            await Key("Escape");await Click("quit");await Task.Delay(230);
+            await Check(true,"!!document.querySelector('[data-do=discard]')","No discard option");
+            if(Environment.GetCommandLineArgs().Contains("--smoke-discard")){
+                await Click("discard");return;
+            }
+            await Click("saveExit");return;
+        }
+        if(Environment.GetCommandLineArgs().Contains("--smoke-poses")){
+            async Task Pose(string action,int frame,string file){
+                if(action.Length>0)await Click("pose-"+action);
+                await web.ExecuteScriptAsync("(()=>{const el=document.querySelector('#pose-time');el.value="+frame+";el.dispatchEvent(new Event('input',{bubbles:true}))})()");
+                await Task.Delay(350);await Shot(file);
+            }
+            await Shot("rest");
+            await Pose("left",222,"windup");await Pose("",386,"cross");await Pose("",540,"follow");
+            await Pose("right",256,"reverse");await Pose("front",381,"point");
+            await Pose("guard",900,"guard");await Pose("bow",900,"bow");
+            await Click("pose-bow");await Click("left");await Click("left");await Task.Delay(300);await Shot("side");
+            await Pose("front",400,"lunge");
+            await Pose("bow",900,"draw");await Click("pose-bow");
+            await Click("right");await Click("right");
+            await web.ExecuteScriptAsync("document.querySelector('#view').dispatchEvent(new WheelEvent('wheel',{deltaY:-1240}))");
+            await Task.Delay(490);await Shot("portrait");
+            await web.ExecuteScriptAsync("document.querySelector('#view').dispatchEvent(new WheelEvent('wheel',{deltaY:1250}))");
+            await Click("next-body");await Click("next-face");await Click("next-style");await Task.Delay(460);await Shot("alternate");
+            await Click("prev-body");await Click("prev-face");await Click("prev-style");
+            await Check(true,"!document.querySelector('[data-do=next-race]')","Only human heroes");
+            await RecordScene();
+            foreach(var move in new[]{"left","right","front","guard","bow"}){
+                await Click("pose-"+move);await Task.Delay(2050);
+            }
+            await SaveRecording("actions");
+            File.WriteAllText(Path.Combine(data,"poses-ok.txt"),"Editor, stance, sides, guard, lunge, bow, portrait, body, human");
+            closing=true;Close();return;
+        }
         var localSpeech=speech.Speak("Кто у переправы?",true,0,true)&&speech.Speak("Пора к огню.",false,0,true);
         await Shot("editor");
         await web.ExecuteScriptAsync("document.querySelector('#start').click()");
@@ -181,7 +238,7 @@ internal sealed class GameWindow : Form
         await Task.Delay(2700);
         await Shot("world");
         await Check(true,"document.querySelectorAll('#actions .empty').length===8","Slots are not empty");
-        await Key("KeyI");await Key("Digit3");
+        await Key("KeyI");await Task.Delay(350);await Shot("satchel");await Key("Digit3");
         await Check(true,"document.querySelectorAll('[data-do=bind-2] svg').length===1","Assign blade");
         await Key("Digit3");await Click("close");
         await Key("Space");await Task.Delay(290);await Shot("roll");await Task.Delay(690);
@@ -200,8 +257,12 @@ internal sealed class GameWindow : Form
         await Check(true,"!!document.querySelector('[data-do=followPin]')","Missing map pin");
         await Click("map");
         await web.ExecuteScriptAsync("(()=>{const c=document.getElementById('map'),b=c.getBoundingClientRect(),p=c.stones[0];c.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:b.x+b.width*p.x/c.width,clientY:b.y+b.height*p.y/c.height}))})()");
-        await Click("jump-home");await Task.Delay(470);
-        await Check(true,"document.getElementById('status').innerText.includes('10:')","Travel time missing");
+        await Check(true,"!!document.getElementById('map')&&!document.querySelector('[data-do=jump-home]')","Remote travel");
+        await Click("zoom-in");
+        await Check(true,"document.getElementById('map').viewport.zoom>1","Zoom failed");
+        await Click("fit");await Click("close");
+        await RequestClose();await Task.Delay(300);await Shot("confirm");
+        await Check(true,"!!document.querySelector('[data-do=saveExit]')","Exit prompt missing");await Click("close");
         await Key("F5");
         await web.ExecuteScriptAsync("window.flushProgress?.()");
         await Task.Delay(500);
@@ -230,7 +291,7 @@ internal sealed class GameWindow : Form
             await Shot("gear");
         }
         var tested="Speech "+localSpeech+" • WebView • editor • game • slots • roll • map • town • contacts • travel • quick save • load";
-        foreach(var name in new[]{"smith","inn","post","coming","ferry","boarders","clinic","ore","north","pass","wolves","fight","mill","burnt","tower","night","dream","choice"}){
+        foreach(var name in new[]{"signpost","room","cave","flour","cache","weaver","flock","archer","smith","inn","post","coming","ferry","boarders","clinic","ore","north","pass","wolves","fight","mill","burnt","tower","night","dream","choice"}){
             var sample=Path.Combine(data,name+".json");
             if(!File.Exists(sample))continue;
             var state=JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(sample));
@@ -244,7 +305,16 @@ internal sealed class GameWindow : Form
             if(await web.ExecuteScriptAsync("document.querySelector('#loading').hidden")!="true")
                 throw new Exception(await web.ExecuteScriptAsync("document.body.innerText"));
             await Shot(name);
-            if(name=="smith"){
+            if(name=="signpost"){
+                await Key("KeyE");await Task.Delay(240);await Shot("travel");await Click("jump-home");await Task.Delay(415);
+                await Check(true,"document.getElementById('status').innerText.includes('10:')","Travel time missing");
+            }else if(name=="archer"){
+                await web.ExecuteScriptAsync("document.querySelector('#view').dispatchEvent(new MouseEvent('mousedown',{button:2}))");
+                await Task.Delay(1070);await Shot("aim");
+                await Check(true,"!document.getElementById('reticle').hidden","Missing reticle");
+                await web.ExecuteScriptAsync("document.querySelector('#view').dispatchEvent(new MouseEvent('mousedown',{button:0}));document.dispatchEvent(new MouseEvent('mouseup',{button:0}));document.dispatchEvent(new MouseEvent('mouseup',{button:2}))");
+                await Task.Delay(500);await Check(true,"document.getElementById('reticle').hidden","Aim stuck");
+            }else if(name=="smith"){
                 await Task.Delay(980);await Shot("smith-lift");
                 await Task.Delay(3940);await SaveRecording("smith");
             }else if(name=="post"){
@@ -316,7 +386,7 @@ internal sealed class GameWindow : Form
                 await web.ExecuteScriptAsync("document.querySelector('#view').dispatchEvent(new MouseEvent('mousedown',{button:1}));document.dispatchEvent(new MouseEvent('mouseup',{button:1}))");
                 await Task.Delay(226);await Shot("thrust");await Task.Delay(880);
                 await Check(true,"document.getElementById('interact').innerText.includes('Обыскать')","Missing loot");
-                await Shot("corpse");await Key("KeyE");await Task.Delay(160);
+                await Shot("corpse");await Key("KeyE");await Task.Delay(180);await Shot("spoils");await Click("take-all");await Task.Delay(275);
                 await Check(false,"document.getElementById('interact').innerText.includes('Обыскать')","Duplicate loot");
                 await Key("Space");await Task.Delay(1200);
                 await SaveRecording("combat");
@@ -356,7 +426,7 @@ internal sealed class GameWindow : Form
             var msg=JsonSerializer.Deserialize<JsonElement>(args.WebMessageAsJson);
             switch(msg.GetProperty("cmd").GetString())
             {
-                case "list":ready=true; Reply(new {cmd="list",entries=test?saves.List():Array.Empty<object>(),folder=test?saves.Folder:"",preview=!test}); break;
+                case "list":ready=true; Reply(new {cmd="list",entries=saves.List(),folder=saves.Folder,preview=false,manualOnly=!test||exitTest}); break;
                 case "voice":
                     if(!test){
                         var line=msg.GetProperty("line").GetString()??"";
@@ -366,18 +436,26 @@ internal sealed class GameWindow : Form
                     break;
                 case "hush":speech.Stop();break;
                 case "save":
-                    if(!test)break;
                     int slot=msg.GetProperty("slot").GetInt32();
                     var state=msg.GetProperty("state");
                     saves.Write(state.GetProperty("id").GetString()!,slot,state);
+                    if(msg.TryGetProperty("exit",out var exit)&&exit.GetBoolean()){
+                        if(exitTest){
+                            if(slot!=0||!state.GetProperty("sheathed").GetBoolean()||state.GetProperty("tracking").GetString()!="mill")
+                                throw new Exception("Incomplete exit state");
+                            File.WriteAllText(Path.Combine(data,"exit-ok.txt"),"No autosave, title bar cancel, menu quit, written and verified");
+                        }
+                        closing=true;Close();return;
+                    }
                     Reply(new {cmd="saved",slot});
                     break;
                 case "folder":
-                    if(!test)break;
                     Directory.CreateDirectory(saves.Folder);
                     Process.Start(new ProcessStartInfo(saves.Folder){UseShellExecute=true});break;
                 case "fullscreen":Toggle();break;
-                case "quit":Close();break;
+                case "quit":
+                    if(exitTest)File.WriteAllText(Path.Combine(data,"discard-ok.txt"),"No autosave, title bar cancel, discard");
+                    closing=true;Close();break;
             }
         }
         catch(Exception ex){Reply(new {cmd="error",error=ex.Message});}

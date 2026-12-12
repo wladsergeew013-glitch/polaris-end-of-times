@@ -1,3 +1,6 @@
+import {entrances,moveInside} from './homes.js';
+import {flourTrail,readGround} from './hunt.js';
+import {cycles} from './duel.js';
 import {threats,trespass} from './letter.js';
 import {dock,windlass,bellPost,crankSpot} from './pier.js';
 import {freshFerry,rescued,castAtProw,stepFerry,ferryGoal} from './ferry.js';
@@ -8,6 +11,7 @@ export const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const point=(x,z)=>({x,z});
 export const road=[
+  [[-154,120],[-143,116],[-134,107],[-124,105]],
   [[-5,40],[0,24],[0,11],[1,4],[0,-8],[0,-17],[0,-38]],
   [[-39,4],[-28,6],[-15,5],[0,8],[13,10],[22,3],[30,0],[39,-1]],
   [[-16,6],[-20,14],[-16,22],[0,24],[15,21],[14,10]],
@@ -33,7 +37,7 @@ export const regions=[
   ['Застава путников',-28,121],['Зеркальные поля',93,103],['Исток тумана',0,-200],
   ['Старая звонница',0,-39],['Ледяной венец',101,-196],['Лесопилка',-78,32]
 ];
-export const region=s=>regions.reduce((a,b)=>Math.hypot(s.x-b[1],s.z-b[2])<Math.hypot(s.x-a[1],s.z-a[2])?b:a)[0];
+export const region=s=>s.x<-101&&s.z>91?'Старый тракт':regions.reduce((a,b)=>Math.hypot(s.x-b[1],s.z-b[2])<Math.hypot(s.x-a[1],s.z-a[2])?b:a)[0];
 export function pathDistance(x,z){
   let d=99;
   for(let path of road)for(let k=1;k<path.length;k++){
@@ -45,10 +49,10 @@ export function pathDistance(x,z){
 }
 export function riverZ(x){
   const k=clamp((Math.abs(x)-38)/34,0,1)*clamp(Math.abs(x-(x<0?-136:129))/30,0,1);
-  return -11+k*(7*Math.sin(x*.066)+2.5*Math.cos(x*.17));
+  return -11+k*(8*Math.sin(x*.066)+3*Math.cos(x*.17)+(x<0?-1:1)*19*Math.sin(Math.min(1,(Math.abs(x)-38)/94)*Math.PI)**2);
 }
 export const water=(x,z)=>!dock(x,z)&&Math.abs(z-riverZ(x))<3.25&&!bridges.some(b=>Math.abs(x-b)<2.05);
-export const stamina=s=>100+3*(xpLevel(s)-1);
+export const stamina=s=>100+3*(xpLevel(s)-1)+(s.flags.boots?12:0);
 export function ground(x,z){
   const river=Math.abs(z-riverZ(x));
   const base=(.42*Math.sin(x*.17+z*.12)+.28*Math.cos(z*.27)+.14*Math.sin(x*.37-z*.32))*
@@ -119,6 +123,8 @@ export const people={
   folk3:{name:'Иль',role:'Ученик звонаря',spots:[[3,15],[3,8],[3,4]],color:1}
 };
 for(const [id,name,role,x,z,color,race] of [
+  ['gateWest','Мирон','Дозорный западных ворот',-4,-28,3,'human'],
+  ['gateEast','Тая','Дозорная восточных ворот',5,-29,1,'human'],
   ['guard','Влас','Старший дозора',2,-5,0,'human'],
   ['ruta','Рута','Лекарка с парома',31.77,-8.63,1,'human'],
   ['farmer','Лука','Крестьянин',-24,16,5,'human'],
@@ -136,6 +142,9 @@ for(const [id,name,role,x,z,color,race] of [
   ['ost','Ост','Почтмейстер южной заставы',-23,117,4,'human'],
   ['sen','Сен','Эльф • последний писец',-112,-128,0,'elf']
 ])people[id]={name,role,spots:[[x,z],[x+2,z],[x+1,z+2]],color,race};
+export const raceOf=id=>people[id]?.race||(['elen','alva'].includes(id)?'elf':['bren','veya'].includes(id)?'dwarf':id==='ork'?'orc':'human');
+export const peoples={human:['Человек','Универсал · быстрее учит в пути'],elf:['Эльф','Созвучие · +4 к силе заклинаний'],dwarf:['Гном','Горное дело · +1 руды и камня'],orc:['Орк','Стойкость']};
+export const withFolk=(s,race)=>Object.keys(s.party).some(id=>raceOf(id)===race);
 export const objects=[
   ['winch','Лебёдка',windlass.x,windlass.z,'winch'],['watchbell','Колокол дозора',bellPost.x,bellPost.z,'watchbell'],
   ['tag','Медный жетон',38,-6.71,'tag'],
@@ -144,13 +153,18 @@ export const objects=[
   ['forge','Гномья плавильня',-142,52,'rune'],['oak','Древо имён',-149,-56,'rune'],
   ['clan','Клятвенный камень',136,-88,'rune'],['archive','Белый архив',-117,-132,'book'],
   ['south','Почтовый тайник',-28,121,'chest'],['mirror','Зеркальный колодец',93,103,'rune'],
-  ['crown','Ледяной венец',101,-196,'rune'],['home','Дорожный камень',-5,25,'rune'],
-  ['chest','Сундук литейщика',14,16,'chest'],['fire','Костёр у трактира',-6.5,11.3,'fire'],['dummy','Соломенное чучело',-3.8,21,'dummy'],
+  ['crown','Ледяной венец',101,-196,'rune'],['home','Путевой столб · Заводь',-4.9,25,'post'],
+  ['chest','Сундук литейщика',14,16,'chest'],['fire','Костёр у трактира',-8.8,11.87,'fire'],['dummy','Соломенное чучело',-3.8,21,'dummy'],
   ['tracks','Следы у воды',29,-5.7,'tracks'],['den','Украденная мука',68,21,'book'],
   ['rune1','Северная вязь',0,-185,'rune'],['rune2','Западная вязь',-32,-190,'rune'],['rune3','Восточная вязь',31,-188,'rune'],
+  ...entrances(buildings),
+  ['cave0','Старый штрек',-52,2,'cave'],['cave1','Синие своды',-118,44,'cave'],
   ['note','Записка в бутылке',-25,-6,'book'],
   ...[[-4,18],[4,21],[-12,8],[-14,3],[-19,7],[-23,9],[-20,-3],[17,5],[29,-4],[12,16],[-8,-17],[5,-20],[7,-31],[19,20],[-30,3]].map(([x,z],i)=>['h'+i,'Синецвет',x,z,'herb']),
-  ...[[-25,3],[-29,4],[-32,1],[-29,-3],[-34,-4],[31,5],[36,-3],[19,-22],[-13,-28],[7,-18]].map(([x,z],i)=>['m'+i,'Медная жила',x,z,'ore'])
+  ['fleece','Клочок шерсти',6,35,'fleece'],['sheep','Овца в паутине',21,49,'sheep'],
+  ...[[-35,19],[-42,12],[-48,8],[-44,4],[28,31],[38,20],[-61,13],[37,47],[18,39],[-72,46]].map(([x,z],i)=>['tree'+i,'Сосна с зарубкой',x,z,'wood']),
+  ...[[-39,12],[-46,6],[-50,7],[-34,21],[43,23],[30,37],[-79,44],[-115,82]].map(([x,z],i)=>['stone'+i,'Каменная осыпь',x,z,'stone']),
+  ...[[-43,7],[-46,3],[-49,9],[-106,47],[-148,43],[-112,-88],[109,-31],[-119,49],[-56,-70],[83,-47]].map(([x,z],i)=>['m'+i,'Медная жила',x,z,'ore'])
 ].map(([id,name,x,z,type])=>({id,name,x,z,type}));
 export const object=id=>objects.find(o=>o.id===id);
 export const skillNames={blade:'Клинок',guard:'Блок',archery:'Стрельба',echo:'Созвучие',step:'Ловкость',gather:'Сбор',craft:'Ремесло',voice:'Речь'};
@@ -167,17 +181,26 @@ function newcomers(){
 }
 export function upgrade(s){
   if(s.campaign!==4)throw new Error('В тестовой версии начните заново');
+  s.hero.race=0;
+  for(const key of ['wood','stone','silk','scrap','leather'])s[key]??=0;
+  if(s.flags.mine)s.flags.pick=true;
+  s.town.stock??=0;
+  if(!s.foes.some(e=>e.ambush)){
+    const missing=createGame(s.hero,s.id).foes.filter(e=>e.ambush||e.weaver);
+    s.foes.splice(-1,0,...missing);
+  }
   return s;
 }
 export function speciesName(e){
-  return e.drowned?'Утопленник':e.raid?'Налётчик':e.scout?'Мёртвый лазутчик':({wolf:'Серый волк',boar:'Кабан',deer:'Олень',hare:'Заяц',dead:'Мёртвый латник',orc:'Орк-варвар',boss:'Вестник'})[e.species||e.kind]||'Зверь';
+  return e.weaver?'Луговой тенётник':e.ambush?'Сухой утопленник':e.drowned?'Утопленник':e.raid?'Налётчик':e.scout?'Мёртвый лазутчик':({wolf:'Серый волк',boar:'Кабан',deer:'Олень',hare:'Заяц',dead:'Мёртвый латник',orc:'Орк-варвар',boss:'Вестник'})[e.species||e.kind]||'Зверь';
 }
 export function createGame(hero,id){
-  const mobs=[[56,8],[62,3],[-59,47],[-63,52],[4,-52],[-38,-47],[29,-59],[114,-97],[116,-94],
-    [66,16],[83,29],[144,29],[156,31],[150,40],[-68,19],[-127,72],[-134,80],[-138,-73],[-157,-79],
+  hero={...hero,race:0};
+  const mobs=[[63,-1],[69,5],[-59,47],[-63,52],[4,-52],[-38,-47],[29,-59],[114,-97],[116,-94],
+    [81,16],[83,29],[144,29],[156,31],[150,40],[-87,-37],[-127,72],[-134,80],[-138,-73],[-157,-79],
     [-113,-131],[-122,-129],[150,-98],[148,-96],[144,-106],[66,-56],[45,-50],[92,93],[85,106],[-51,91],[-11,83],
     [103,-192],[88,-194],[-10,-128],[-19,-153],[-26,-183],[21,-173],[2,-178],[0,-195]];
-  const s={version:1,campaign:4,ferry:freshFerry(),contacts:{},residents:{},xp:0,pelts:0,quick:Array(8).fill(null),lessons:0,permanent:null,sortie:null,mind:0,nextWhisper:40,dream:null,town:newTown(),id,hero,seconds:0,clock:9.5,x:0,z:24,yaw:0,pitch:.22,zoom:5.2,hp:100,energy:100,party:{},trail:[],
+  const s={version:1,campaign:4,ferry:freshFerry(),contacts:{},residents:{},xp:0,pelts:0,wood:0,stone:0,leather:0,scrap:0,silk:0,quick:Array(8).fill(null),lessons:0,permanent:null,sortie:null,mind:0,nextWhisper:40,dream:null,town:newTown(),id,hero,seconds:0,clock:9.5,x:0,z:24,yaw:0,pitch:.22,zoom:5.2,hp:100,energy:100,party:{},trail:[],
     mode:'blade',lock:-1,guardTime:0,charge:0,riposte:0,combo:0,lastHit:-5,arrows:[],
     coins:2,herb:0,ore:0,potion:1,trust:0,flags:{},taken:{},skills:Object.fromEntries(Object.keys(skillNames).map(k=>[k,0])),
     foes:mobs.map(([x,z],i)=>{
@@ -206,6 +229,9 @@ export function createGame(hero,id){
   s.foes.splice(-1,0,...[[-3,-30],[3,-32]].map(([x,z])=>({
     x,z,homeX:x,homeZ:z,hp:41,max:41,kind:'dead',breach:true,scout:true,boss:false,cooldown:1.55,wind:0
   })));
+  s.foes.splice(-1,0,...[[20,47,'beast',39],[68,23,'dead',42]].map(([x,z,kind,hp],i)=>({
+    x,z,kind,hp,max:hp,homeX:x,homeZ:z,ambush:!!i,weaver:!i,species:i?null:'spider',cooldown:.54,wind:0
+  })));
   for(const e of s.foes)if(blocked(e.x,e.z)){
     Object.assign(e,nearestFree(e.x,e.z));e.homeX=e.x;e.homeZ=e.z;
   }
@@ -230,13 +256,16 @@ export function visibleNPC(s,id){
   if(id==='ruan')return !!f.signal;
   if(id==='mira')return f.signal==='infirmary';
   if(id==='dan')return f.signal==='patrol';
-  if(id==='worker')return ['repairs','work'].includes(s.town.mill);
+  if(id==='gateWest'||id==='gateEast')return !!f.stockade;
+  if(id==='worker')return ['staffing','repairs','work'].includes(s.town.mill);
   if(id==='sava')return !!f.rescued;
   return true;
 }
 export const opened=f=>!!(f.forge&&f.oak&&f.clan);
 export function active(s,e){
   if(!e||e.hp<=0)return false;
+  if(e.weaver)return !!s.flags.fleece;
+  if(e.ambush)return !!s.flags.ambush;
   if(e.breach)return trespass(s.flags);
   if(e.drowned)return s.ferry.phase==='defence'&&!s.ferry.purified;
   if(e.raid)return s.town.mill==='siege';
@@ -245,7 +274,14 @@ export function active(s,e){
   if(e.kind==='orc')return !s.flags.alliance;
   return true;
 }
-export const sites=['home','ledger','forge','oak','clan','archive','south','mirror','crown','bell','mill'];
+export const sites=['home','ledger','forge','oak','clan','archive','south','mirror','crown','bell','mill','passage'];
+const posts={ledger:[146,33],forge:[-139,55],oak:[-144,-53],clan:[130,-91],archive:[-111,-133],south:[-24,118],mirror:[96,106],crown:[97,-193],bell:[4,-198],mill:[-73,34],passage:[-121,104]};
+for(const [site,[x,z]] of Object.entries(posts))objects.push({site,id:'post-'+site,x,z,type:'post',name:'Путевой столб · '+(site==='passage'?'Старый тракт':region({x,z}))});
+object('home').site='home';
+export const signpost=id=>object(id==='home'?id:'post-'+id);
+export const postHere=s=>!s.room&&!s.dream&&sites.find(id=>dist(signpost(id),s)<=2.9);
+export const siteName=id=>id==='passage'?'Старый тракт':region(signpost(id));
+export const unlocked=(s,id)=>id==='home'||s.flags['visit'+id];
 function landing(s,o){
   const taken=[];
   for(const [i,p] of [s,...Object.values(s.party)].entries()){
@@ -259,13 +295,27 @@ function landing(s,o){
   }
 }
 export function travel(s,id,say){
-  if(s.dream||!sites.includes(id)||!(id==='home'||s.flags['visit'+id]))return false;
+  const from=postHere(s);
+  if(!from){say('Подойдите к путевому столбу');return false}
+  if(from===id||!sites.includes(id)||!unlocked(s,id)||s.ferry.hauling||s.swim)return false;
   if(s.motion||s.strike||s.foes.some(e=>active(s,e)&&!e.timid&&dist(e,s)<8)){say('Сначала отойдите от врагов');return false}
-  const o=object(id);
+  const o=signpost(id);
   landing(s,o);s.trail=[];advance(s,1,say);s.yaw=0;s.lock=-1;s.swim=false;s.arrows=[];
-  say('Переход • '+region(s));return true;
+  say('Переход • '+siteName(id));return true;
 }
-export const visibleObject=(s,o)=>(o.id!=='tag'||s.ferry.phase==='lost')&&!(o.id in s.taken) && !(o.id==='ledger'&&s.flags.book) && !(o.id==='chest'&&s.flags.stolen);
+export function visibleObject(s,o){
+  const f=s.flags;
+  if(o.id in s.taken)return false;
+  switch(o.id){
+    case 'fleece':return !!f.flock&&!f.fleece;
+    case 'sheep':return !!f.fleece&&!f.rescuedSheep;
+    case 'den':return !!f.ambush&&!f.huntLost;
+    case 'tag':return s.ferry.phase==='lost';
+    case 'ledger':return !f.book;
+    case 'chest':return !f.stolen;
+    default:return true;
+  }
+}
 export const level=(s,skill)=>Math.min(6,1+Math.floor(Math.sqrt(s.skills[skill]/4)));
 export const goal=(s)=>{
   const f=s.flags;
@@ -291,26 +341,30 @@ export const goal=(s)=>{
   return ['Голос Заводи','Решите судьбу Яра у колокола','bell'];
 };
 export function target(s,id){
+  if(id.startsWith('post:'))return signpost(id.slice(5));
+  if(id==='pin')return s.pin;
+  if(sites.includes(id)&&id==='passage')return signpost(id);
+  if(id==='trail')return flourTrail[s.trace||0];
   if(id.startsWith('seen:'))return s.contacts[id.slice(5)];
   if(people[id])return npcAt(s,id);
   if(id==='breach')return threats(s).sort((a,b)=>dist(s,a)-dist(s,b))[0]||npcAt(s,'guard');
   if(id==='drowned')return s.foes.filter(e=>e.drowned&&active(s,e)).sort((a,b)=>dist(s,a)-dist(s,b))[0]||windlass;
   if(id==='boss')return s.foes.at(-1);
-  if(id==='herb'||id==='ore')return objects.filter(o=>o.type===id&&visibleObject(s,o)).sort((a,b)=>dist(a,s)-dist(b,s))[0];
+  if(id==='herb'||id==='ore')return objects.filter(o=>o.type===id&&visibleObject(s,o)).sort((a,b)=>dist(a,s)-dist(b,s))[0]||object(id==='ore'?'cave0':'fire');
   return object(id);
 }
 export function near(s){
   const nearby=Object.keys(people).filter(id=>visibleNPC(s,id)&&!s.party[id]).map(id=>({id,...npcAt(s,id),name:people[id].name,type:'person'}))
-    .concat(objects.filter(o=>visibleObject(s,o))).filter(o=>dist(o,s)<(o.type==='bell'?3.3:2.55));
+    .concat(objects.filter(o=>visibleObject(s,o))).filter(o=>dist(o,s)<(o.type==='bell'?3.3:o.type==='door'?1.69:2.55));
   s.foes.forEach((e,i)=>{if(e.loot&&!e.looted&&dist(e,s)<2.5)nearby.push({id:'loot'+i,index:i,x:e.x,z:e.z,name:'Обыскать · '+speciesName(e),type:'loot'})});
   const priority=o=>s.ferry.deadline&&o.id==='winch'&&s.ferry.phase!=='defence'?5:
     s.ferry.deadline&&o.id==='watchbell'&&!s.ferry.alarm?5:
-    s.ferry.phase==='ashore'&&o.id==='ruta'?6:o.type==='loot'?1:0;
+    s.ferry.phase==='ashore'&&o.id==='ruta'?6:o.type==='loot'?1:o.type==='door'?-.32:0;
   return nearby.sort((a,b)=>priority(b)-priority(a)+dist(a,s)-dist(b,s));
 }
 export function train(s,k,x,say){
   let old=level(s,k);
-  s.skills[k]+=x;
+  s.skills[k]+=x*(withFolk(s,'human')?1.1:1);
   if(old<level(s,k))say(skillNames[k]+'  •  Уровень '+level(s,k));
 }
 export function potion(s,say){
@@ -350,7 +404,7 @@ export function selectMode(s,name,say){
   if(need&&!s.flags[need]){
     say({bow:s.flags.huntLost?'Закажите лук у Доры после запуска лесопилки':'Лук у Марта за расследование или у Доры на лесопилке',spark:'Научитесь у Элена на южной дороге',frost:'Альва учит Инею за три синецвета',chain:'Элен учит Цепи при Созвучии II'}[name]);return false;
   }
-  s.mode=name;s.charge=0;s.guardTime=0;
+  s.mode=name;s.aiming=false;if(name==='bow')s.lock=-1;s.sheathed=false;s.charge=0;s.guardTime=0;
   say(title);return true;
 }
 function damageFoe(s,e,damage,fx,skill,civilian=false){
@@ -367,18 +421,21 @@ function damageFoe(s,e,damage,fx,skill,civilian=false){
     }
     if(e.boss){s.flags.guard=true;log(s,'Вестник исчез. Сквозь трещину в небе видна крепость Арден.');disturb(s,16)}
     if(s.foes[s.lock]===e)s.lock=-1;
+    if(e.weaver){s.flags.weaverDead=true;log(s,'Тенётник погиб. Надо вызволить овцу из паутины.')}
+    if(e.ambush&&!s.foes.some(m=>m.ambush&&m.hp>0))log(s,'Под корнями видны тюки. Стоит осмотреть бечёвку.');
     if(e.raid)settleRaid(s,txt=>fx('say',txt));
     fx('kill',e,earned);
   }
 }
 export function beginSwing(s,side='left'){
-  if(s.motion||s.strike||s.ferry.hauling||s.guardTime>0||s.energy<9||s.swim)return false;
-  const thrust=side==='front';
-  s.strike={side,t:0,duration:thrust?.52:.64,contact:thrust?.215:.287,hit:false};
+  if(s.room||s.sheathed||s.motion||s.strike||s.ferry.hauling||s.guardTime>0||s.energy<9||s.swim)return false;
+  if(!Object.hasOwn(cycles,side))return false;
+  const from=Math.max(s.guardBlend||0,s.lock>=0?1:clamp((s.lastHit+2.73-s.seconds)/.61,0,1));
+  s.strike={side,t:0,...cycles[side],hit:false,from};
   s.energy-=9;return true;
 }
 export function evade(s,dir,jump=false){
-  if(s.motion||s.strike||s.swim||s.energy<16)return false;
+  if(s.room||s.motion||s.strike||s.swim||s.energy<16)return false;
   const heavy=!!s.flags.armor,kind=jump?'jump':heavy?'step':'roll',d=Math.hypot(dir.x,dir.z);
   s.motion={kind,x:d?dir.x/d:Math.sin(s.yaw),z:d?dir.z/d:-Math.cos(s.yaw),t:0,duration:jump?.72:heavy?.38:.62};
   s.energy-=16;s.guardTime=0;
@@ -411,18 +468,51 @@ function combatStep(s,dt,p,fx){
   if(s.lessons===4&&!s.flags.trained){s.flags.trained=true;gainExperience(s,25);s.potion++;log(s,'Урок у чучела пройден. Элен отдал зелье.');fx('say','Урок окончен · +25 опыта и зелье')}
   return p;
 }
-export function attack(s,mode,fx,side='front',charge=0,reserved=false){
+// The reticle uses the same camera ray as the shot. Lock-on belongs to spells and melee only.
+export function bowRay(s,view,range=modes.bow[2]){
+  const dir=view?.dir||{x:Math.sin(s.yaw)*Math.cos(s.pitch),y:-Math.sin(s.pitch),z:-Math.cos(s.yaw)*Math.cos(s.pitch)};
+  const origin=view?.origin||{x:s.x,y:height(s.x,s.z)+1.42,z:s.z};
+  const skip=view?Math.max(0,(s.x-origin.x)*dir.x+(s.z-origin.z)*dir.z+(height(s.x,s.z)+1.42-origin.y)*dir.y):0;
+  let end=skip+range,index=-1;
+  for(let i=0;i<s.foes.length;i++){
+    const e=s.foes[i];if(!active(s,e)||dist(s,e)>range+.4)continue;
+    const [w,h]=e.boss?[1,1.58]:e.species==='hare'?[.29,.3]:e.kind==='beast'?[.55,e.species==='deer'?.86:.56]:[.427,1.02];
+    const x=e.x-origin.x,y=height(e.x,e.z)+h-origin.y,z=e.z-origin.z;
+    const k=(w/h)**2,a=1+(k-1)*dir.y*dir.y,b=x*dir.x+y*k*dir.y+z*dir.z;
+    const disc=b*b-a*(x*x+y*y*k+z*z-w*w);
+    if(disc<0||b<=0)continue;
+    const hit=(b-Math.sqrt(disc))/a;
+    if(hit>=skip-.2&&hit<end){index=i;end=hit}
+  }
+  const along=t=>({x:origin.x+dir.x*t,y:origin.y+dir.y*t,z:origin.z+dir.z*t});
+  for(let d=skip+.06;d<end;d+=.14){
+    const p=along(d);
+    if(p.y<=height(p.x,p.z)||blocked(p.x,p.z,0,true)){index=-1;end=d;break}
+  }
+  const p=along(end);
+  if(!clearLine(s,p))index=-1;
+  return {...p,index};
+}
+export function attack(s,mode,fx,side='front',charge=0,reserved=false,view=null){
+  if(s.room||s.sheathed)return false;
   if(mode==='spark'&&castAtProw(s,fx))return true;
   const [name,need,range]=modes[mode];
   if(need&&!s.flags[need])return false;
   const melee=mode==='blade',arrow=mode==='bow',skill=arrow?'archery':melee?'blade':'echo';
   const cost={blade:side==='front'?7:9,bow:10,spark:15,frost:22,chain:30}[mode];
   if(s.swim||(!reserved&&s.energy<cost)||s.guardTime>0)return false;
+  if(arrow){
+    if(!s.aiming||s.motion||s.ferry.hauling||s.mode!=='bow')return false;
+    const aim=bowRay(s,view,range),e=s.foes[aim.index],power=clamp(charge,0,1);
+    const shot={index:aim.index,x:e?.x,z:e?.z,time:Math.max(.055,dist(s,aim)/37),
+      damage:Math.round(9+power*25+level(s,skill)*3+(s.flags.made_bow?7:0))};
+    s.energy-=cost;s.arrows.push(shot);fx('arrow',aim,shot.time);return true;
+  }
   const locked=s.foes[s.lock],candidates=s.foes.filter(e=>{
     if(!active(s,e)||dist(s,e)>range||!clearLine(s,e))return false;
     const a=relative(s,e);
-    if(e===locked&&!melee&&Math.abs(a)<1.72)return true;
-    if(!melee)return Math.abs(a)<(arrow?.32:.84);
+    if(locked&&!melee)return e===locked&&Math.abs(a)<1.72;
+    if(!melee)return Math.abs(a)<.84;
     if(side==='left')return a> -1.84&&a<.57;
     if(side==='right')return a<1.84&&a>-.57;
     return Math.abs(a)<.52;
@@ -444,14 +534,9 @@ export function attack(s,mode,fx,side='front',charge=0,reserved=false){
     }
     if(chosen)s.riposte=0;
     if(!chosen)s.combo=0;
-  }else if(arrow){
-    const power=clamp(charge,0,1);
-    const shot={fromX:s.x,fromZ:s.z,index:s.foes.indexOf(chosen),time:Math.max(.09,dist(s,chosen)/36),
-      damage:Math.round(9+power*25+level(s,skill)*3+(s.flags.made_bow?7:0))};
-    s.arrows.push(shot);fx('arrow',chosen,shot.time);
   }else{
     fx(mode,chosen);
-    const power=level(s,'echo')*3+(s.flags.charm?5:0);
+    const power=level(s,'echo')*3+(withFolk(s,'elf')?4:0)+(s.flags.charm?5:0);
     if(mode==='frost'){chosen.slow=4.5;chosen.wind=0;chosen.cooldown=1.8}
     damageFoe(s,chosen,({spark:15,frost:10,chain:18}[mode])+power,fx,skill);
     if(mode==='chain'){
@@ -481,6 +566,11 @@ export function tick(s,dt,player,fx){
   if(s.dream)return 0;
   if(s.training&&dist(s,object("dummy"))>14)s.training=false;
   s.seconds+=dt;advance(s,dt/45,txt=>fx('say',txt));
+  if(s.flags.onRoad&&dist(s,object('home'))<16){s.flags.onRoad=false;s.training=true}
+  if(s.room){
+    tickLife(s,dt,fx,damageFoe);
+    return moveInside(s,player,dt);
+  }
   if(s.town.mill==='idle'&&dist(s,object('mill'))<24)startRaid(s,txt=>fx('say',txt));
   haunting(s,fx);
   const stage=s.flags.clan?4:s.flags.oak?3:s.flags.book?2:s.flags.signal?1:0;
@@ -502,6 +592,7 @@ export function tick(s,dt,player,fx){
   }
   player=combatStep(s,dt,player,fx);
   s.guardTime=player.block&&s.energy>0?s.guardTime+dt:0;
+  s.guardBlend=s.motion||s.strike?0:clamp((s.guardBlend||0)+dt*(s.guardTime>0?7.3:-5.4),0,1);
   s.riposte=Math.max(0,s.riposte-dt);s.recoil=Math.max(0,(s.recoil||0)-dt*4.4);
   if(s.lock>=0&&(!active(s,s.foes[s.lock])||dist(s,s.foes[s.lock])>31))s.lock=-1;
   for(let i=s.arrows.length-1;i>=0;i--){
@@ -509,20 +600,21 @@ export function tick(s,dt,player,fx){
     if(a.time<=0){
       s.arrows.splice(i,1);
       let e=s.foes[a.index];
-      if(active(s,e)&&clearLine(point(a.fromX,a.fromZ),e))damageFoe(s,e,a.damage,fx,'archery');
+      if(active(s,e)&&dist(e,a)<(e.boss?1.24:.77))damageFoe(s,e,a.damage,fx,'archery');
     }
   }
   for(let id of sites){
-    if(!s.flags['visit'+id]&&dist(object(id),s)<7){
+    if(!s.flags['visit'+id]&&dist(signpost(id),s)<5){
       s.flags['visit'+id]=true;
-      if(id!=='home')fx('say','Открыт переход • '+region(s));
+      if(id!=='home')fx('say','Открыт переход • '+siteName(id));
     }
   }
-  for(let o of objects)if(o.id in s.taken&&s.seconds-s.taken[o.id]>160&&['herb','ore'].includes(o.type))delete s.taken[o.id];
+  for(let o of objects)if(o.id in s.taken&&s.seconds-s.taken[o.id]>160&&o.type==='herb')delete s.taken[o.id];
   const speed=s.swim?2.54:player.run&&s.energy>2?6.6:3.85;
   const ox=s.x,oz=s.z;
   move(s,player.x*dt*speed,player.z*dt*speed);
   s.swim=water(s.x,s.z);
+  readGround(s,fx);
   tickLife(s,dt,fx,damageFoe);
   if(s.sortie?.quest==='mill'&&s.town.mill!=='siege')finishSortie(s);
   const walked=Math.hypot(s.x-ox,s.z-oz);s.odometer=(s.odometer||0)+walked;
@@ -571,7 +663,7 @@ export function tick(s,dt,player,fx){
     }
     if(d>32)continue;
     const home=point(e.homeX,e.homeZ);
-    const chase=!e.timid&&d<(e.boss?11:e.kind==='beast'?5.4:7)&&dist(s,home)<(e.boss?15:10)&&(!s.flags.end||s.flags.end==='break'||e.raid||e.breach);
+    const chase=!e.timid&&d<(e.ambush||e.weaver?10:e.boss?11:e.kind==='beast'?5.4:7)&&dist(s,home)<(e.boss?15:10)&&(!s.flags.end||s.flags.end==='break'||e.raid||e.breach||e.ambush||e.weaver);
     if(chase&&d<(e.boss?2.9:1.7)&&e.cooldown===0){e.wind=e.boss?.97:.72;continue;}
     if(chase&&d<1.46)continue;
     const dest=chase?s:point(home.x+Math.sin(s.seconds*.53+e.homeX)*1.4,home.z+.82*Math.cos(s.seconds*.61+e.homeX));

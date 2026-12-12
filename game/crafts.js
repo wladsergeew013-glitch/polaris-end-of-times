@@ -70,8 +70,11 @@ export function residentMotion(id,model){
     amount=busy?0:clamp(amount+dt*(work?2.45:-3.7));
     const k=ease(amount);
     model.animate(t,run,0,state);
-    if(prop)prop.visible=k>.18;
-    if(busy)return;
+    if(prop){
+      prop.visible=k>.18;
+      if(prop.visible)model.hands[0].setGrip(true);
+    }
+    if(busy||model.weapon)return;
     // At rest hands hang by the hips. Walking keeps the opposite arm/leg swing.
     const rest=1-ease(clamp(run*2.7));
     const shift=Math.sin(.77*t);

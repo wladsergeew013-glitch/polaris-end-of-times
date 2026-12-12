@@ -1,3 +1,5 @@
+import {flourTrail} from '../game/hunt.js';
+import {enterRoom} from '../game/homes.js';
 import {watch} from './watch-route.mjs';
 import assert from 'node:assert/strict';
 import {writeFileSync,mkdirSync} from 'node:fs';
@@ -20,7 +22,7 @@ function wayTo(dest){
   const tx=Math.round(dest.x),tz=Math.round(dest.z);
   for(let i=0;i<q.length;i++){
     const [u,v]=q[i];
-    if(u===tx&&v===tz||Math.hypot(u-dest.x,v-dest.z)<(dest.type==='ore'||['mill','fire','lamp','winch','watchbell'].includes(dest.id)?1.65:.83)){
+    if(u===tx&&v===tz||Math.hypot(u-dest.x,v-dest.z)<(['ore','post','door','stone','wood','cave'].includes(dest.type)||['mill','fire','lamp','winch','watchbell'].includes(dest.id)?1.65:.83)){
       let trace=[],k=key(u,v);
       while(k!==root){trace.push({x:k%w-limit,z:Math.floor(k/w)-225});k=from[k]}
       return trace.reverse();
@@ -35,7 +37,7 @@ function wayTo(dest){
   throw new Error('No route to '+JSON.stringify(dest));
 }
 function visit(id){
-  const dest=target(s,id),path=wayTo(dest);
+  const dest=typeof id==='string'?target(s,id):id,path=wayTo(dest);
   for(const p of path){
     for(let frame=0;dist(p,s)>.17;frame++){
       assert.ok(frame<60,'stuck on way to '+id+' at '+s.x+','+s.z);
@@ -49,6 +51,7 @@ function visit(id){
       assert.equal(falls,0,'unexpected death at '+id);
     }
   }
+  if(typeof id!=='string')return;
   if(!near(s).some(p=>p.id===id)&&people[id])return visit(id);
   assert.ok(near(s).some(p=>p.id===id),'out of reach '+id);
   count++;
@@ -64,8 +67,18 @@ if(process.argv.includes('--fixture')){
   mkdirSync('playtest4',{recursive:true});
   for(const [name,x,z,yaw,pitch,zoom] of [
     ['smith',9.9,15.21,1.15,.297,1.3],['inn',-3.4,11.3,-1.05,.289,1.25],
-    ['ore',-23.46,4.76,-.355,.52,3.8],['north',-9,-47,0,.12,6],['pass',-17,-158,0,.08,5.4],['wolves',-94,-56,0,.18,4],['fight',-1,32,0,.36,4.3]]){
+    ['signpost',-121,105,1.08,.22,4],['flour',51.13,15.2,2.13,.492,3.49],['cache',65.5,26.8,.565,.24,3.45],['flock',2.45,28.75,.104,.34,3.45],['room',-6,10,0,.24,3.6],['cave',-52,2,0,.34,4],['archer',-1,31,0,.20,5],['weaver',20,51,0,.31,4],['ore',-41.46,8.76,-.355,.52,3.8],['north',-9,-47,0,.12,6],['pass',-17,-158,0,.08,5.4],['wolves',-94,-56,0,.18,4],['fight',-1,32,0,.36,4.3]]){
     const sample=structuredClone({...s,x,z,pitch,yaw,zoom});
+    if(name==='room'||name==='cave')enterRoom(sample,target(sample,name==='room'?'house0':'cave0'));
+    if(name==='flour'){sample.flags.hunt=sample.flags.tracks=true;sample.tracking='hunt';sample.trace=6}
+    if(name==='cache'){Object.assign(sample.flags,{hunt:true,tracks:true,ambush:true});sample.tracking='hunt';sample.trace=11;sample.ambushAt=-2}
+    if(name==='flock'){Object.assign(sample.flags,{flock:true,fleece:true,weaverDead:true,rescuedSheep:true});sample.tracking='flock';sample.foes.find(e=>e.weaver).hp=0;sample.savedSheepAt=-15}
+    if(name==='signpost')sample.flags.onRoad=true;
+    if(name==='weaver'){sample.tracking='flock';Object.assign(sample.flags,{flock:true,fleece:true})}
+    if(name==='archer'){
+      sample.flags.bow=true;sample.mode='bow';
+      Object.assign(sample.foes[0],{x:-.39,z:22,homeX:-.39,homeZ:22,hp:28});
+    }
     if(name==='fight'){
       Object.assign(sample.foes[0],{x:x+.55,z:z-1.8,homeX:x+.55,homeZ:z-1.8,hp:28});
     }
@@ -123,6 +136,13 @@ assert.deepEqual(Object.keys(s.party).sort(),['elen','guard','ruta']);
 interact('mira','будила');
 assert.ok(s.flags.promise);
 interact('tracks','следам');
+for(const p of flourTrail.slice(1,11))visit(p);
+assert.ok(s.flags.ambush);
+visit('den');
+for(let i=0;i<320&&s.foes.some(e=>e.ambush&&e.hp>0);i++){
+  s.yaw=directionTo(s.foes.find(e=>e.ambush));if(i%22===0)beginSwing(s,'front');
+  tick(s,.025,{x:0,z:0},fx);
+}
 interact('den','бечёвку');
 interact('ledger','Взять');
 assert.equal(s.sortie,null);
@@ -149,7 +169,8 @@ for(const e of s.foes.filter(e=>e.raid)){
     tick(s,.025,{x:0,z:0},fx);
   }
 }
-assert.equal(s.town.mill,'work');
+assert.equal(s.town.mill,'cleared');
+interact('sever','отправить артель');advance(s,1.5);assert.equal(s.town.mill,'work');
 interact('mill','Ясеневый');
 s.yaw=0;s.pitch=.13;
 if(process.argv.includes('--fixture')){
@@ -186,5 +207,5 @@ interact('bell','Разделить');
 assert.equal(s.flags.end,'share');
 assert.equal(visibleNPC(s,'yar'),true);
 assert.equal(goal(s)[2],'rada');
-assert.ok(travel(s,'home',noop));visit('yar');
+visit('post-bell');assert.ok(travel(s,'home',noop));visit('yar');
 console.log(JSON.stringify({interactions:count,falls,seconds:Math.round(s.seconds),party:Object.keys(s.party),mail:s.flags.mail,vigil:s.flags.vigil,ending:s.flags.end}));

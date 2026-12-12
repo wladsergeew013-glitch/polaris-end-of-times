@@ -24,6 +24,17 @@ export function sawmill(s,id,add,say){
     const n=s.foes.filter(e=>e.raid&&e.hp>0).length;
     return people+'У лесопилки осталось налётчиков — '+n+'. До поджога '+remaining(s,t.deadline)+'. За освобождение плачу двадцать монет и отдам две доски на первый заказ.';
   }
+  if(t.mill==='cleared'){
+    if(id==='mill')return 'Станок стоит. Передайте Северу или Доре в Заводи, что дорога свободна.';
+    add('Сообщить об освобождении и отправить артель',()=>{
+      if(t.mill!=='cleared')return;
+      t.mill='staffing';t.finish=s.clock+1.5;
+      s.residents.worker={x:-17,z:18,face:0};s.coins+=20;s.trust+=2;
+      log(s,'Стай отправился на лесопилку. Стол заказов откроется '+date(t.finish)+'.');say('Артель вышла · +20 монет');
+    });
+    return 'Все разбойники ушли? Тогда велю Стаю собирать людей. Две доски на первый заказ уже на телеге.';
+  }
+  if(t.mill==='staffing')return 'Артель в пути. Открываемся через '+remaining(s,t.finish)+'.';
   if(t.mill==='burnt'){
     const repair=help=>{
       t.mill='repairs';t.finish=s.clock+(help?48:24);
@@ -38,6 +49,9 @@ export function sawmill(s,id,add,say){
     return 'Три дня я смотрела на дорогу. Сначала ждала подмогу, потом высматривала дым. Ось уцелела. Поможешь разобрать завал или заплатишь артели?';
   }
   if(t.mill==='repairs')return 'Ставим стойки. Стай выправляет ось, у него рука твёрже моей. До открытия '+remaining(s,t.finish)+'.';
+  if(id==='mill'&&t.stock)add('Забрать древесину со склада · '+t.stock,()=>{
+    s.wood+=t.stock;say('Древесина +'+t.stock);t.stock=0;
+  });
   for(const [key,[name,count,price]] of Object.entries(goods)){
     if(t.order||s.flags['made_'+key])continue;
     add('Заказать · '+name+'  ·  '+count+' доски и '+price+' мон.  ·  '+(key==='bow'?'+7 к урону':'вдвое меньше тревоги'),()=>order(s,key,say),t.boards<count||s.coins<price);

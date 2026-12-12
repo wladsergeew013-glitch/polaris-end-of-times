@@ -1,15 +1,18 @@
+import {roomNear,enterRoom,explore} from './homes.js';
+import {make} from './trades.js';
+import {selectPreview,previewFrame,scrub,magnify} from './showcase.js';
 import {title,act as episode,atFlame,dreamInfo,wake,stepDream} from './cycle.js';
 import {mailGoal,threats} from './letter.js';
 import {afterword,beginDuty,command,stepVigil,watchAction,watchPrompt} from './vigil.js';
 import {ringWatch,onWatch} from './ferry.js';
 import {soundscape} from './ambience.js';
-import {markerAt} from './paper.js';
+import {markerAt,mapView,mapPin,focusContact} from './paper.js';
 import {assign,use} from './loadout.js';
 import {loot} from './life.js';
-import {beginSwing,evade,release,object,sites,region,createGame,upgrade,near,tick,attack,potion,brew,ward,endings,clamp,people,travel,lockOn,facing} from './world.js';
+import {log,raceOf,peoples,beginSwing,evade,release,object,sites,region,createGame,upgrade,near,tick,attack,potion,brew,ward,endings,clamp,people,travel,lockOn,facing} from './world.js';
 import {conversation,gather} from './story.js';
 import {view} from './render.js';
-import {$,escapeText,icon,button,headings,rule,defaults,editorHTML,changeHero,hud,book,drawMap} from './ui.js';
+import {spoils,$,escapeText,icon,button,headings,rule,defaults,editorHTML,changeHero,hud,book,drawMap} from './ui.js';
 
 const native=window.chrome?.webview,keys=new Set();
 let game=createGame({...defaults},''),render,appearance={...defaults},angle=-.35;
@@ -17,7 +20,8 @@ let editor=true,panel='',entries=[],folder='',track='',talk,partner,held=false,d
 let last=performance.now(),nextAuto=0,cool=0,swing=0,saveTimer,toastTimer,delay=0,timeOfMusic=0;
 let focusId="",hauling=false,ambient;
 let muted=false,audio,world=true,right=false,charging=false,pending=null,embedded=false;
-let preview=true,chosen='blade',sideTab='quests',voices=true,blood=true;
+let category='all',lootIndex=-1;
+let manualOnly=true,preview=true,chosen='blade',sideTab='quests',voices=true,blood=true;
 function voice(id,line){
   if(!muted&&voices&&native)send({cmd:'voice',line:line.replace(/<[^>]+>/g,' '),low:!['lina','rada','alva','dora','veya','mira','vera','ursa','herder','ruta'].includes(id),rate:['bren','sever','ork'].includes(id)?-2:id==='folk1'?1:0});
 }
@@ -57,7 +61,7 @@ function music(t){
 }
 function receive(a){
   if(a.cmd==='list'){
-    embedded=!!a.embedded;preview=!!a.preview;
+    embedded=!!a.embedded;preview=!!a.preview;manualOnly=a.manualOnly!==false;
     entries=a.entries.sort((a,b)=>b.date-a.date);folder=a.folder;
     if(editor)paint();
     if(panel==='saves')savesMenu();
@@ -68,6 +72,7 @@ function receive(a){
     send({cmd:'list'});
   }
   if(a.cmd==='silent'&&voices){voices=false;say('Голос Windows недоступен. Остались субтитры.')}
+  if(a.cmd==='error'&&panel==='writing'){return confirmExit(a.error)}
   if(a.cmd==='error')say('Ошибка сохранения • '+a.error);
   if(a.cmd==='model')say('Игра открыта в модели • BELLSTOP вернёт чертёж');
 }
@@ -77,13 +82,23 @@ function send(a){
   else if(a.cmd==='fullscreen')document.fullscreenElement?document.exitFullscreen():document.body.requestFullscreen();
 }
 function save(slot=0){
-  if(!preview&&!editor&&game.id){send({cmd:'save',state:game,slot});nextAuto=game.seconds+40}
+  if(!preview&&!editor&&game.id&&(slot||!manualOnly)){send({cmd:'save',state:{...game,tracking:track},slot});nextAuto=game.seconds+40}
 }
 window.flushProgress=()=>save();
+function confirmExit(error=''){
+  if(editor||!game.id){send({cmd:'quit'});return true}
+  if(!error&&['exit','writing'].includes(panel))return true;
+  display('exit',headings('Полярис · Конец времён','Завершить игру?')+
+    (error?'<p class="urgent">Не удалось сохранить игру. '+escapeText(error)+'</p>':'')+
+    '<p class="prose">При выходе без сохранения весь прогресс после последней записи будет потерян.</p>'+
+    '<div class="stack">'+(preview?'':button('saveExit','Сохранить и выйти','primary'))+button('discard','Выйти без сохранения')+button('close','Вернуться в игру')+'</div>','narrow');
+  return true;
+}
+window.confirmExit=()=>confirmExit();
 function newest(){return entries.find(e=>e.state)}
 function paint(){game.hero=appearance;editorHTML(appearance,newest(),preview);render.makeHero(appearance)}
 function stop(){
-  keys.clear();focusId='';hauling=false;held=drag=right=charging=false;pending=null;game.charge=game.guardTime=0;
+  keys.clear();focusId='';hauling=false;held=drag=right=charging=false;pending=null;game.charge=game.guardTime=0;game.aiming=false;
   if(document.pointerLockElement)document.exitPointerLock();
 }
 function display(key,html,size=''){
@@ -95,18 +110,20 @@ function resume(){display('','');last=performance.now()}
 function enter(s){
   upgrade(s);
   s.skills.guard??=0;s.skills.archery??=0;s.arrows??=[];s.mode??='blade';s.lock=-1;s.riposte??=0;s.lastHit??=-5;s.combo??=0;
-  editor=false;game=s;track='';chosen=s.mode;sideTab='quests';world=true;cool=swing=0;nextAuto=s.seconds+40;
+  editor=false;game=s;track=s.tracking||'';category='all';chosen=s.mode;sideTab='quests';world=true;cool=swing=0;nextAuto=s.seconds+40;
   render.makeHero(game.hero,s.flags);$('editor').hidden=true;resume();ping(329,1.8);
 }
 function start(){
   const name=appearance.name.trim();
   if(!name){$('name').focus();return say('Укажите имя героя')}
   const id=Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,'0')).join('');
-  enter(createGame({...appearance,name},id));save();
-  const line='Я знаю, какая ступень на северной башне скрипит под сапогом. Знаю, как свистит с крыши мой друг Руан. Сегодня на стене я задремал. Открыл глаза — кругом трава по пояс. Незнакомая женщина уверяет, что я вырос в этой деревне.';
-  display('intro','<div class="eyebrow">Тихая Заводь　 ·　 Акт I</div><h2>'+episode+'</h2>'+rule+
-    '<p class="prose">'+line+'</p><p class="prose">Вы очнулись на обочине. Две монеты, ржавая сталь и чужая рубаха. За плетнём эльф бьёт по соломенному чучелу. Он замечает вас и машет рукой.</p>'+
-    '<div class="stack">'+button('begin','Попросить у Элена урок　 ·　 Enter','primary')+button('skip','Сразу к трактиру')+'</div>','intro');
+  const fresh=createGame({...appearance,name,race:0},id);
+  Object.assign(fresh,{x:-148,z:117,yaw:1.074,pitch:.16});fresh.flags.onRoad=true;
+  enter(fresh);save();
+  const line='Я знаю, какая ступень на северной башне скрипит под сапогом. Знаю, как свистит с крыши мой друг Руан. Сегодня на стене я '+(appearance.body?'задремала. Открыла':'задремал. Открыл')+' глаза — кругом трава по пояс. Незнакомая женщина уверяет, что я '+(appearance.body?'выросла':'вырос')+' в этой деревне.';
+  display('intro','<div class="eyebrow">Старый тракт　 ·　 Акт I</div><h2>'+episode+'</h2>'+rule+
+    '<p class="prose">'+line+'</p><p class="prose">Вы очнулись на обочине. Две монеты, ржавая сталь и чужая рубаха. Впереди на развилке стоит путевой столб. Оттуда можно добраться до Заводи. У южных ворот эльф Элен обучает новобранцев.</p>'+
+    '<div class="stack">'+button('road','Идти по тракту　 ·　 Enter','primary')+button('begin','Сразу к уроку Элена')+button('skip','Начать у ворот')+'</div>','intro');
   voice(appearance.body?'lina':'elen',line);
 }
 function toEditor(){
@@ -123,13 +140,13 @@ function load(e){
 }
 function savesMenu(){
   if(preview)return say('Пробная версия · сохранения отключены');
-  const slots=['Автоматически','Ячейка 1','Ячейка 2','Ячейка 3'];
+  const slots=[manualOnly?'При выходе':'Автоматически','Ячейка 1','Ячейка 2','Ячейка 3'];
   const list=entries.map((e,i)=>{
     const g=e.state;
     if(!g)return '<div class="entry">Повреждённая ячейка '+e.slot+' · '+e.id+'</div>';
     return '<div class="row split entry"><div><h3>'+escapeText(g.hero.name)+'　<small>'+slots[e.slot]+(e.backup?' · резервная копия':'')+'</small></h3><small>'+new Date(e.date).toLocaleString('ru-RU')+'　·　'+Math.floor(g.seconds/60)+' мин　·　'+(g.flags.end?'Финал':'Акт I')+'</small></div>'+button('load-'+i,'Загрузить')+'</div>';
   }).join('');
-  display('saves',headings(title,'Сохранения')+rule+(!editor?'<div class="row split">Записать в '+[1,2,3].map(i=>button('save-'+i,'Ячейку '+i)).join('')+'</div>'+rule:'')+(list||'<p class="entry">Сохранений пока нет. Первая запись появится при начале путешествия.</p>')+
+  display('saves',headings(title,'Сохранения')+rule+(!editor?'<div class="row split">Записать в '+[1,2,3].map(i=>button('save-'+i,'Ячейку '+i)).join('')+'</div>'+rule:'')+(list||'<p class="entry">Сохранений пока нет. Используйте F5 или выберите «Сохранить и выйти».</p>')+
   '<div class="entry"><small>'+escapeText(folder)+'</small></div><div class="row split">'+button('folder','Открыть папку')+button('back','Назад')+'</div>');
 }
 function pause(){
@@ -137,7 +154,7 @@ function pause(){
     button('close','Продолжить','primary')+(preview?'':button('load','Сохранить или загрузить'))+(game.dream?'':button('journal','Журнал и карта'))+
     button('help','Управление')+button('sound','Звук  ·  '+(muted?'выключен':'включён'))+
     button('voices','Диалоги  ·  '+(voices?'с голосом':'только текст'))+button('blood','Кровь  ·  '+(blood?'включена':'выключена'))+
-    (game.lock>=0?button('unlock','Снять захват  ·  X'):'')+button('new','Создать другого героя')+button('quit',preview?'Выйти без сохранения':'Сохранить и выйти')+'</div>','narrow');
+    (game.lock>=0?button('unlock','Снять захват  ·  X'):'')+button('new','Создать другого героя')+button('quit','Выйти из игры')+'</div>','narrow');
 }
 function help(){
   display('help',headings('Справка','Управление')+rule+
@@ -145,20 +162,25 @@ function help(){
     ['Мышь','Щелчок по миру захватывает мышь. Обзор также стрелками, колесо меняет расстояние.'],
     ['E / T','E — действие. У лебёдки удерживайте E. Если рядом несколько целей, T меняет действие.'],['ЛКМ / F','Взмах. С A или D задайте сторону, чередуйте удары для серии. Средняя кнопка — укол.'],
     ['ПКМ','Держать блок с клинком. Точное парирование даёт 1,35 с на ответ.'],
-    ['Лук','Зажмите ЛКМ или F, отпустите для выстрела. Лук за заказ Марта или на лесопилке.'],
+    ['Лук','Удерживайте ПКМ, наводите мышью. ЛКМ или F выпускает одну стрелу. Отпустите ПКМ для отмены. Лук за заказ Марта или на лесопилке.'],
+    ['H','Убрать оружие в ножны или снова достать.'],
+    ['F5 / F9','Быстрая запись в ячейку 1 и меню сохранений. Выход с записью использует отдельную ячейку.'],
     ['1 – 8','Назначайте предметы и заклинания в инвентаре. Магии обучают Элен и Альва.'],
     ['Tab / X','Tab захватывает цель, повторно отпускает. X снимает захват, Shift + Tab переключает противников.'],
     ['Q / R','Щит Альвы и зелье здоровья'],['Сон','Костёр у «Двух щук» возвращает силы и снижает тревогу. На стене Ардена подойдите к одному из огней и нажмите E.'],
-    ['M / J','Карта и журнал. Выберите открытый путевой камень для перехода. Время в меню стоит.'],['I / P','Инвентарь и спутники'],['F2 / F11','Детализация, полный экран'],['Esc','Освободить мышь, пауза или назад']].map(([key,v])=>'<div class="row entry"><kbd style="min-width:9em">'+key+'</kbd>'+v+'</div>').join('')+button('close','В игру'));
+    ['M / J','Карта и журнал. Выберите открытый пункт у путевого столба. Колесо приближает, ЛКМ ставит метку. Время в меню стоит.'],['I / P','Инвентарь и спутники'],['F2 / F11','Детализация, полный экран'],['Esc','Освободить мышь, пауза или назад']].map(([key,v])=>'<div class="row entry"><kbd style="min-width:9em">'+key+'</kbd>'+v+'</div>').join('')+button('close','В игру'));
 }
 function notebook(tab,side='quests'){
   const atlas=tab==='map'||tab==='journal';sideTab=side;
-  display(tab,book(game,tab,track,world,chosen,side),atlas?'atlas':'wide');
+  display(tab,book(game,tab,track,world,chosen,side,category),atlas?'atlas':'wide');
   if(atlas)drawMap(game,track,world);
+  render.illustrate(game);
+  if(side==='contacts')document.querySelector('.contact.current')?.scrollIntoView({block:'nearest'});
 }
 function dialogue(id,page){
   partner=id;talk=conversation(game,id,page,say);
-  const html='<div class="eyebrow">'+talk.role+'</div><h2>'+talk.title+'</h2><p>'+talk.text+'</p><div class="stack">'+
+  const race=people[id]?peoples[raceOf(id)]?.[0]:'';
+  const html='<div class="eyebrow">'+(race&&!talk.role.startsWith(race)?race+' · ':'')+talk.role+'</div><h2>'+talk.title+'</h2><p>'+talk.text+'</p><div class="stack">'+
     talk.choices.map(({label,locked},i)=>button('answer-'+i,'<span>'+(i+1)+'</span>'+label,'',locked)).join('')+'</div>';
   display('talk',html);if(people[id])voice(id,talk.text);
 }
@@ -167,7 +189,8 @@ function answer(i){
   if(!c||c.locked)return;
   const result=c.action();
   if(partner==='lamp'&&game.flags.lit||partner==='lina'&&game.flags.told||partner==='ruta'&&game.sortie?.quest==='port'){track='';game.training=false}
-  if(partner==='folk1'&&game.flags.hunt)track=game.flags.bowFromMart||game.flags.huntLost?'':'hunt';
+  if(['herder','fleece','sheep'].includes(partner)&&game.flags.flock)track=game.flags.flockDone?'':'flock';
+  if(['folk1','tracks','den'].includes(partner)&&game.flags.hunt)track=game.flags.bowFromMart||game.flags.huntLost?'':'hunt';
   if(track==='oath'&&game.flags.oath||track==='mail'&&mailGoal(game)?.[2])track='';
   if(partner==='ost'&&result==='letter')track='mail';
   if(game.dream){
@@ -210,6 +233,11 @@ function focusNear(cycle=false){
   return {...list[pos],options:list.length};
 }
 function interact(){
+  if(game.room){
+    const note=explore(game,roomNear(game),gather,say,log);
+    if(note)display('record',headings(game.room.title,'Найденная запись')+'<p class="prose">'+note+'</p>'+button('close','Отложить'));
+    return;
+  }
   let o=focusNear();focusId='';
   if(!o)return say('Подойдите ближе');
   if(o.id==='watchbell'&&ringWatch(game,fx))return;
@@ -217,8 +245,13 @@ function interact(){
     if(game.swim)return say('Поднимитесь на настил');
     hauling=true;pending=null;game.lock=-1;return;
   }
-  if(o.type==='loot'){loot(game,game.foes[o.index],say);noise(360,120,.32,.13);save()}
-  else if(['herb','ore'].includes(o.type)){gather(game,o,say);ping(678);save()}
+  if(o.type==='door'||o.type==='cave'){
+    if(game.ferry.hauling||game.motion||game.strike)return;
+    held=right=charging=false;pending=null;enterRoom(game,o);return;
+  }
+  if(o.type==='post'){world=true;track=game.flags.onRoad?'home':o.site;return notebook('map')}
+  if(o.type==='loot'){lootIndex=o.index;display('spoils',spoils(game,game.foes[o.index]));return}
+  else if(['herb','ore','wood','stone'].includes(o.type)){if(gather(game,o,say)){ping(427);save()}}
   else dialogue(o.id);
   if(track===o.id)track='';
 }
@@ -266,7 +299,9 @@ function fx(kind,p,value){
 function act(key){
   ping(382,.088,'sine',.019);
   if(key==='close')return resume();
+  if(key==='road'){resume();track='';return say('WASD · идите к столбу на развилке')}
   if(key==='begin'||key==='skip'){
+    Object.assign(game,{x:0,z:24,yaw:0,pitch:.22});game.flags.onRoad=false;
     game.training=key==='begin';resume();
     if(game.training){voice('elen','Сначала покажи, как ты держишь клинок. Ударь по чучелу.');say('WASD · к соломенному чучелу слева')}
     else say('Узнайте у Рады, найдётся ли работа');
@@ -284,7 +319,12 @@ function act(key){
     return;
   }
   if(key==='back')return editor?resume():pause();
-  if(key==='quit'){save();send({cmd:'quit'});return}
+  if(key==='quit')return confirmExit();
+  if(key==='discard'&&panel==='exit')return send({cmd:'quit'});
+  if(key==='saveExit'&&panel==='exit'){
+    display('writing','<h3>Сохраняем прогресс…</h3>','narrow');
+    return send({cmd:'save',state:{...game,tracking:track},slot:0,exit:true});
+  }
   if(key==='start')return start();
   if(key==='load'){savesMenu();send({cmd:'list'});return}
   if(key==='continue'&&!preview)return load(newest());
@@ -297,20 +337,38 @@ function act(key){
   }
   if(key.startsWith('write-')){save(+key.slice(6));return savesMenu()}
   if(editor){
+    if(key.startsWith('pose-')){selectPreview(key.slice(5));return}
     if(key==='left'||key==='right'){angle+=key==='left'?-.42:.42;return}
     changeHero(appearance,key);paint();return;
   }
-  if(key==='new')return toEditor();
+  if(key==='new')return display('replaceHero',headings('Новый герой','Вернуться в редактор?')+'<p class="prose">Несохранённый прогресс будет потерян.</p><div class="stack">'+button('load','Сохранить текущего героя','primary')+button('discardHero','Продолжить без записи')+button('close','Отмена')+'</div>','narrow');
+  if(key==='discardHero'&&panel==='replaceHero')return toEditor();
   if(key==='help')return help();
   if(key.startsWith('chat-'))return dialogue(key.slice(5));
-  if(key==='followPin')return resume();
+  if(key==='followPin'){
+    const id=track.slice(5),n=game.contacts[id];
+    if(!n)return;
+    if(!world&&(Math.abs(n.x)>48||Math.abs(n.z+4)>40)){world=true;notebook('map','contacts')}
+    focusContact($('map'),world,id);drawMap(game,track,world);return;
+  }
+  if(key==='zoom-in'||key==='zoom-out'||key==='fit'){
+    mapView($('map'),world,key==='fit'?0:key==='zoom-in'?1.3:1/1.3);drawMap(game,track,world);return;
+  }
+  if(key==='unpin'){game.pin=null;track='';return notebook('map')}
   if(key==='scale'){world=!world;return notebook(panel,sideTab)}
   if(key==='contacts')return notebook('map','contacts');
   if(key.startsWith('pin-')){
     const id=key.slice(4),n=game.contacts[id];
     if(!n)return say('Вы ещё не встречались');
-    track='seen:'+id;world=Math.abs(n.x)>48||Math.abs(n.z+4)>40;return notebook('map','contacts');
+    track='seen:'+id;if(Math.abs(n.x)>48||Math.abs(n.z+4)>40)world=true;return notebook('map','contacts');
   }
+  if(key.startsWith('cat-')){category=key.slice(4);return notebook('bag')}
+  if(key.startsWith('take-')&&panel==='spoils'){
+    const e=game.foes[lootIndex];loot(game,e,say,key.slice(5));
+    noise(360,120,.16,.065);save();
+    return e.looted?resume():display('spoils',spoils(game,e));
+  }
+  if(key.startsWith('make-')){make(game,key.slice(5),say);return notebook('craft')}
   if(key.startsWith('item-')){chosen=key.slice(5);return notebook('bag')}
   if(key.startsWith('use-')){use(game,key.slice(4),say);return resume()}
   if(key.startsWith('bind-')){
@@ -321,40 +379,48 @@ function act(key){
   if(key.startsWith('site-')){
     const id=key.slice(5);
     if(!sites.includes(id))return;
-    if(id!=='home'&&!game.flags['visit'+id]){track=id;resume();return say('Сначала доберитесь до камня · путь отмечен')}
-    return display('trip',headings('Путевой камень',region(object(id)))+'<p class="prose">Переход с отрядом займёт час. Сроки поручений продолжают идти.</p><div class="stack">'+button('jump-'+id,'Переместиться','primary')+button('map','Вернуться к карте')+'</div>','narrow');
+    track=id;return notebook('map');
   }
   if(key.startsWith('jump-')){if(travel(game,key.slice(5),say)){track='';save();resume()}return}
   if(key==='sound'){muted=!muted;return pause()}
-  if(['journal','map','bag','stats','party'].includes(key))return notebook(key);
+  if(['journal','map','bag','stats','craft','party'].includes(key))return notebook(key);
   if(key.startsWith('answer-'))return answer(+key.slice(7));
-  if(key.startsWith('track-')){track=key.slice(6);if(!track)game.training=false;return resume()}
-  if(key==='potion'||key==='brew'){(key==='potion'?potion:brew)(game,say);save();return notebook('bag')}
+  if(key.startsWith('track-')){track=key.slice(6);if(!track)game.training=false;return ['map','journal'].includes(panel)?notebook(panel,sideTab):resume()}
+  if(key==='potion'||key==='brew'){(key==='potion'?potion:brew)(game,say);save();return notebook(panel==='craft'?'craft':'bag')}
   if(key.startsWith('ally-')){release(game);save();return notebook('party')}
 }
 function strike(side='front',power=0){
   if(cool>0||game.motion||game.strike||game.ferry.hauling)return;
   if(game.mode==='blade')return beginSwing(game,side);
-  if(attack(game,game.mode,fx,side,power)){
+  if(attack(game,game.mode,fx,side,power,false,game.mode==='bow'?render.sight():null)){
     cool={blade:side==='front'?.45:.38,bow:.51,spark:.57,frost:1.55,chain:2.1}[game.mode];
     swing=.34;
   }
 }
 function unlock(){game.lock=-1;say('Захват снят')}
 function chooseLock(cycle=false){
+  if(game.mode==='bow'){game.lock=-1;return say('Удерживайте ПКМ для прицеливания')}
   if(!cycle&&game.lock>=0)return unlock();
   const e=lockOn(game,true);
   if(e)game.yaw=facing(game,e);
   else say('Нет видимой цели в пределах 29 м');
 }
 function pressAttack(){
-  if(game.mode==='bow'){if(cool<=0){charging=true;game.charge=0}return}
+  if(game.sheathed){held=false;return say('Оружие убрано · H')}
+  if(game.mode==='bow'){
+    if(!game.aiming)return say('Прицел · удерживайте ПКМ');
+    if(cool<=0&&game.charge>0){strike('front',game.charge);game.charge=0}
+    return;
+  }
   if(game.mode!=='blade')strike();
 }
-function releaseBow(){
-  if(charging){charging=false;strike('front',game.charge);game.charge=0}
+function aim(active){
+  charging=game.aiming=!!(active&&game.mode==='bow'&&!game.swim&&!game.sheathed&&!game.motion&&!game.ferry.hauling);
+  game.charge=0;
+  if(charging)game.lock=-1;
 }
 function requestStrike(side){
+  if(game.sheathed){held=false;return say('Оружие убрано · H')}
   if(!side)side=down('KeyA')?'left':down('KeyD')?'right':game.strike?.side==='left'||(!game.strike&&game.lastSide==='left')?'right':'left';
   pending={side,until:game.seconds+.27};
 }
@@ -370,17 +436,18 @@ document.addEventListener('keydown',e=>{
   if(['Space','F1','F2','F5','F9','Tab','ArrowUp','ArrowDown'].includes(k))e.preventDefault();
   if(e.repeat)return;
   soundOn();
+  if(panel==='writing')return;
   if(k==='Escape'&&!panel&&game.dream?.scoped){game.dream.scoped=false;return}
   if(k==='Escape'){panel?resume():!editor&&pause();return}
   if(panel==='command'&&(k==='Enter'||k==='KeyE'))return act('stand');
-  if(panel==='intro'&&k==='Enter')return act('begin');
+  if(panel==='intro'&&k==='Enter')return act('road');
   if(panel==='bag'&&/^Digit[1-8]$/.test(k))return act('bind-'+(+k.slice(5)-1));
   if(panel==='signal'&&(k==='Enter'||k==='KeyE'))return act('signal-'+atFlame(game.dream).key);
   if(panel==='wake'&&(k==='Enter'||k==='KeyE'))return resume();
   if(panel==='talk'&&/^Digit[1-9]$/.test(k))return answer(+k.slice(5)-1);
   if(k==='F2'){say(render.changeDetail()?'Высокая детализация':'Экономный режим');return}
   if(editor)return;
-  if(!game.dream&&tabs[k]&&(!panel||['journal','map','bag','stats','party'].includes(panel)))return panel===tabs[k]?resume():notebook(tabs[k]);
+  if(!game.dream&&tabs[k]&&(!panel||['journal','map','bag','stats','craft','party'].includes(panel)))return panel===tabs[k]?resume():notebook(tabs[k]);
   if(panel)return;
   if(preview&&(k==='F5'||k==='F9'))return say('Пробная игра без сохранений');
   keys.add(k);
@@ -391,11 +458,18 @@ document.addEventListener('keydown',e=>{
     if(k==='F9')act('load');
     return;
   }
+  if(game.room&&['KeyF','Space','Tab','KeyH','KeyT'].includes(k))return;
   if(k==='Tab')chooseLock(e.shiftKey);
   if(k==='KeyX')unlock();
   if(/^Digit[1-8]$/.test(k)){
     if(game.strike||game.motion)return;
     use(game,game.quick[+k.slice(5)-1],say);held=charging=false;pending=null;
+  }
+  if(k==='KeyH'&&!e.repeat&&!game.motion&&!game.strike&&!game.ferry.hauling){
+    game.sheathed=!game.sheathed;held=right=charging=false;pending=null;game.charge=game.guardTime=game.guardBlend=0;game.aiming=false;
+    if(game.sheathed)game.lock=-1;
+    say(game.sheathed?'Оружие убрано · H, чтобы достать':'Оружие в руках');
+    return;
   }
   if(k==='KeyT')focusNear(true);
   if(k==='KeyE')interact();
@@ -407,17 +481,35 @@ document.addEventListener('keydown',e=>{
   if(k==='F9')act('load');
   if(k==='Space'&&evade(game,direction(),e.shiftKey)){pending=null;charging=false;game.charge=0}
 });
-document.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyE')hauling=false;if(e.code==='KeyF'&&!panel&&!editor)releaseBow()});
-document.addEventListener('input',e=>{if(e.target.id==='name')appearance.name=e.target.value});
+document.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyE')hauling=false;});
+document.addEventListener('input',e=>{if(e.target.id==='name')appearance.name=e.target.value;if(e.target.id==='pose-time')scrub(e.target.value)});
+let pan;
+document.addEventListener('mousedown',e=>{
+  if(e.target.id!=='map'||e.button)return;
+  pan={canvas:e.target,x:e.clientX,y:e.clientY,moved:false};e.preventDefault();
+});
+document.addEventListener('mousemove',e=>{
+  if(!pan||!e.buttons||!pan.canvas.isConnected)return;
+  const dx=e.clientX-pan.x,dy=e.clientY-pan.y;
+  if(!pan.moved&&Math.hypot(dx,dy)<4)return;
+  pan.moved=true;pan.x=e.clientX;pan.y=e.clientY;
+  mapView(pan.canvas,world,1,null,null,dx,dy);drawMap(game,track,world);
+});
+document.addEventListener('wheel',e=>{
+  if(e.target.id!=='map')return;
+  e.preventDefault();mapView(e.target,world,e.deltaY>0?.8:1.25,e.clientX,e.clientY);drawMap(game,track,world);
+},{passive:false});
 document.addEventListener('mousemove',e=>{
   if(e.target.id!=='map')return;
   const p=markerAt(e.target,e.clientX,e.clientY);
-  e.target.style.cursor=p?'pointer':'default';e.target.title=p?p.title+(p.id?' · Последняя встреча':p.open?' · Перейти':' · Отметить'):'';
+  e.target.style.cursor=p?'pointer':'default';e.target.title=p?p.title+(p.id?' · Последняя встреча':p.open?' · Выбрать':' · Отметить'):'';
 });
 document.addEventListener('click',e=>{
   if(e.target.id==='map'){
+    if(pan?.moved){pan=null;return}
     const p=markerAt(e.target,e.clientX,e.clientY);
     if(p)act(p.id?'pin-'+p.id:'site-'+p.k);
+    else {game.pin=mapPin(e.target,e.clientX,e.clientY,world);track='pin';notebook('map')}
     return;
   }
   let b=e.target.closest('button[data-do]');if(b&&!b.disabled){soundOn();act(b.dataset.do)}});
@@ -430,12 +522,12 @@ $('view').addEventListener('mousedown',e=>{
   if(!document.pointerLockElement&&e.isTrusted){
     try{$('view').requestPointerLock()?.catch(()=>say('Удерживайте мышь или используйте стрелки'))}catch{}
   }
-  if(game.dream)return;
+  if(game.dream||game.room)return;
   if(e.button===0){held=true;game.mode==='blade'?requestStrike():pressAttack()}
-  if(e.button===2){if(game.mode==='blade')right=true;else chooseLock()}
+  if(e.button===2){if(game.mode==='blade')right=true;else if(game.mode==='bow')aim(true);else chooseLock()}
   if(e.button===1){e.preventDefault();if(game.mode==='blade')requestStrike('front');else chooseLock()}
 });
-document.addEventListener('mouseup',e=>{drag=false;if(e.button===0){held=false;if(!panel&&!editor)releaseBow()}if(e.button===2)right=false});
+document.addEventListener('mouseup',e=>{drag=false;if(e.button===0){held=false;}if(e.button===2){right=false;if(game?.aiming)aim(false)}});
 document.addEventListener('mousemove',e=>{
   if(panel||game.dream?.scoped||!drag&&!document.pointerLockElement)return;
   const u=document.pointerLockElement?e.movementX:e.clientX-mouseX;
@@ -443,10 +535,10 @@ document.addEventListener('mousemove',e=>{
   mouseX=e.clientX;mouseY=e.clientY;
   if(editor){angle+=u*.011;return}
   const actor=game.dream||game;
-  if(game.lock<0)actor.yaw+=u*.0035;actor.pitch=clamp(actor.pitch+v*.003,-.19,.92);
+  if(game.lock<0)actor.yaw+=u*(game.aiming?.00165:.0035);actor.pitch=clamp(actor.pitch+v*(game.aiming?.00165:.003),game.aiming?-.94:-.43,.92);
 });
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&!panel&&!editor)pause()});
-$('view').addEventListener('wheel',e=>{if(!editor&&!panel)game.zoom=clamp(game.zoom+e.deltaY*.004,2.25,8.35)});
+$('view').addEventListener('wheel',e=>{if(editor)magnify(e.deltaY);else if(!panel){game.zoom=clamp(game.zoom+e.deltaY*.004,.42,8.35);if(game.zoom<1.6)game.zoom=e.deltaY<0?.42:1.67}});
 window.addEventListener('blur',()=>{stop();if(!editor&&!panel){save();pause()}});
 function down(k){return Number(keys.has(k))}
 function direction(actor=game){
@@ -476,26 +568,28 @@ function loop(t){
     }
   }else if(!editor&&!panel){
     game.yaw+=(down('ArrowRight')-down('ArrowLeft'))*dt*2.39;
-    game.pitch=clamp(game.pitch+(down('ArrowDown')-down('ArrowUp'))*dt,-.06,.92);
+    game.pitch=clamp(game.pitch+(down('ArrowDown')-down('ArrowUp'))*dt,game.aiming?-.94:-.43,.92);
     cool-=dt;swing=Math.max(0,swing-dt);
+    if(game.mode==='bow')game.lock=-1;
     if(game.foes[game.lock])game.yaw=facing(game,game.foes[game.lock]);
-    const block=game.mode==='blade'&&right&&!game.strike&&!game.motion;
+    const block=!game.sheathed&&game.mode==='blade'&&right&&!game.strike&&!game.motion;
     if(!block)game.guardTime=0;
-    if(charging)game.charge=Math.min(1,game.charge+dt/1.05);
+    if(game.aiming&&(!charging||game.mode!=='bow'||game.motion||game.swim||game.sheathed||game.ferry.hauling))aim(false);
+    if(charging&&cool<=0)game.charge=Math.min(1,game.charge+dt/.82);
     if(pending&&game.seconds>pending.until)pending=null;
     if(pending&&!block&&!game.strike&&!game.motion&&cool<=0){strike(pending.side);pending=null}
-    if((held||down('KeyF'))&&!['blade','bow'].includes(game.mode)&&cool<=0)strike();
-    const input={...direction(),block,haul:hauling&&!!down('KeyE'),run:down('ShiftLeft')||down('ShiftRight'),busy:cool>0||charging};
-    for(let i=0;i<Math.ceil(dt/.025);i++)speed+=tick(game,dt/Math.ceil(dt/.025),input,fx);
+    if(!game.room&&!game.sheathed&&(held||down('KeyF'))&&!['blade','bow'].includes(game.mode)&&cool<=0)strike();
+    const input={...direction(),block,haul:hauling&&!!down('KeyE'),run:!charging&&(down('ShiftLeft')||down('ShiftRight')),busy:cool>0||charging&&game.charge<1};
+    for(let i=0;i<Math.ceil(dt/.025);i++)speed+=tick(game,dt/Math.ceil(dt/.025),charging?{...input,x:input.x*.5,z:input.z*.5}:input,fx);
     if(track==='breach'&&!threats(game).length)track='';
     if(track==='ferry'&&(game.flags.tagRead||game.sortie?.quest==='port'||game.flags.book))track='';
-    if(!preview&&game.seconds>=nextAuto)save();
+    if(!manualOnly&&!preview&&game.seconds>=nextAuto)save();
     if(track&&(game.party[track]||track==='hunt'&&(game.flags.huntLost||game.flags.bowFromMart)||track==='sleeper'&&game.flags.rescued))track='';
   }
   ambient?.(game,speed,editor||panel||muted||document.hidden);
   if(!panel||editor||delay<=0){
-    render.draw(game,panel?0:dt,editor,angle,Math.min(1,speed/dt/4),Math.sin(swing/.34*Math.PI),blood);
-    if(!editor&&!panel)hud(game,render,focusNear(),track);
+    render.draw(game,panel?0:dt,editor,angle,Math.min(1,speed/dt/6.5),Math.sin(swing/.34*Math.PI),blood,editor?previewFrame(dt):null);
+    if(!editor&&!panel)hud(game,render,game.room?roomNear(game):focusNear(),track);
     delay=.25;
   }else delay-=dt;
   requestAnimationFrame(loop);
