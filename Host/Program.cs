@@ -1,0 +1,385 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace LastBell;
+
+internal static class Program
+{
+    [STAThread]
+    static void Main(string[] args)
+    {
+        if(args.SequenceEqual(["--test-saves"]))
+        {
+            Saves.Test(Path.Combine(Path.GetTempPath(),"BellTest-"+Guid.NewGuid().ToString("N")));
+            return;
+        }
+        if(args.SequenceEqual(["--cad-check"])){CadLaunch.Start(true);return;}
+        bool test=args.SequenceEqual(["--smoke"]);
+        using var mutex=new Mutex(true,test?"Local\\LastBell.Smoke":"Local\\LastBell.Preview4",out bool fresh);
+        ApplicationConfiguration.Initialize();
+        if(!fresh){ MessageBox.Show("Игра уже запущена. Переключитесь в её окно через Alt+Tab.","Полярис. Конец времён");return; }
+        if(args.SequenceEqual(["--cad"])){
+            try{CadLaunch.Start();}
+            catch(Exception e){MessageBox.Show(e.Message,"Полярис. Конец времён • nanoCAD");}
+            return;
+        }
+        string data=test ? Path.Combine(Environment.CurrentDirectory,"playtest4") :
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LastBell","Preview4");
+        Application.Run(new GameWindow(data,test));
+    }
+}
+
+internal sealed class GameWindow : Form
+{
+    const string Url="https://polaris-preview4.local/index.html";
+    readonly WebView2 web=new(){Dock=DockStyle.Fill};
+    readonly Saves saves;
+    readonly Speech speech=new();
+    readonly string data;
+    readonly bool test;
+    bool fullscreen,closing,ready;
+    FormWindowState previous;
+    Rectangle windowed;
+    public GameWindow(string data,bool test)
+    {
+        this.data=data;this.test=test;
+        saves=new Saves(Path.Combine(data,"Saves"));
+        Text="Полярис. Конец времён  •  Акт I. Тайна колокола";
+        string icon=Path.Combine(AppContext.BaseDirectory,"LastBell.ico");
+        if(File.Exists(icon))Icon=new Icon(icon);
+        StartPosition=FormStartPosition.CenterScreen;
+        BackColor=System.Drawing.Color.FromArgb(15,27,34);
+        MinimumSize=new Size(850,540);
+        var bounds=Screen.PrimaryScreen!.WorkingArea;
+        ClientSize=new Size(Math.Min(1440,bounds.Width-64),Math.Min(900,bounds.Height-96));
+        Controls.Add(web);
+        FormClosed+=(_,_)=>speech.Dispose();
+        Shown+=Open;
+        FormClosing+=(_,e)=>{
+            if (!ready || closing || e.CloseReason!=CloseReason.UserClosing) return;
+            e.Cancel=true;
+            _=RequestClose();
+        };
+    }
+    async Task RequestClose()
+    {
+        try { await web.ExecuteScriptAsync("window.flushProgress?.()").WaitAsync(TimeSpan.FromSeconds(2)); }
+        catch(Exception) { /* the periodic checkpoint remains available */ }
+        closing=true; Close();
+    }
+    void Toggle()
+    {
+        if (!fullscreen)
+        {
+            previous=WindowState; WindowState=FormWindowState.Normal; windowed=Bounds;
+            FormBorderStyle=FormBorderStyle.None; Bounds=Screen.FromControl(this).Bounds;
+        }
+        else {FormBorderStyle=FormBorderStyle.Sizable; Bounds=windowed; WindowState=previous;}
+        fullscreen=!fullscreen;
+    }
+    async void Open(object? sender,EventArgs e)
+    {
+        try
+        {
+            var game=Path.Combine(AppContext.BaseDirectory,"game");
+            if (!File.Exists(Path.Combine(game,"index.html"))) throw new FileNotFoundException("Рядом с LastBell.exe нужна папка game.");
+            var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(data,"WebView"));
+            await web.EnsureCoreWebView2Async(env);
+            var view=web.CoreWebView2;
+            view.Settings.AreDevToolsEnabled=false;
+            view.Settings.AreBrowserAcceleratorKeysEnabled=false;
+            view.Settings.AreDefaultContextMenusEnabled=false;
+            view.Settings.IsZoomControlEnabled=false;
+            view.Settings.IsStatusBarEnabled=false;
+            view.SetVirtualHostNameToFolderMapping("polaris-preview4.local",game,CoreWebView2HostResourceAccessKind.DenyCors);
+            view.NavigationStarting+=(_,a)=>a.Cancel=a.Uri!=Url;
+            view.NewWindowRequested+=(_,a)=>a.Handled=true;
+            view.WebMessageReceived+=Message;
+            view.Navigate(Url);
+            web.Focus();
+            if(test) await Smoke();
+        }
+        catch(Exception ex)
+        {
+            if(test) {Directory.CreateDirectory(data);File.WriteAllText(Path.Combine(data,"error.txt"),ex.ToString());Environment.ExitCode=1;}
+            else MessageBox.Show("Не удалось открыть игру. Проверьте установку Microsoft Edge WebView2.\n"+ex.Message,Text);
+            closing=true; Close();
+        }
+    }
+    async Task Smoke()
+    {
+        for(int i=0;i<100 && !ready;i++)await Task.Delay(200);
+        if(!ready)throw new Exception("No handshake: "+await web.ExecuteScriptAsync("document.body.innerText"));
+        await Task.Delay(1100);
+        async Task Shot(string name)
+        {
+            using var file=File.Create(Path.Combine(data,name+".png"));
+            await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+        }
+        async Task Key(string code)
+        {
+            await web.ExecuteScriptAsync("for(const kind of ['keydown','keyup'])document.dispatchEvent(new KeyboardEvent(kind,{code:'"+code+"'}))");
+        }
+        async Task Click(string key)
+        {
+            if(await web.ExecuteScriptAsync("!!document.querySelector('[data-do="+key+"]')")!="true")throw new Exception("Missing button "+key);
+            await web.ExecuteScriptAsync("document.querySelector('[data-do="+key+"]').click()");
+        }
+        async Task Check(bool expected,string js,string message)
+        {
+            if(await web.ExecuteScriptAsync(js)!=(expected?"true":"false"))throw new Exception(message+": "+await web.ExecuteScriptAsync("document.body.innerText.slice(0,600)"));
+        }
+        async Task RecordScene(bool guard=false)
+        {
+            await web.ExecuteScriptAsync("""
+              (() => {
+                window.duelFrames=null;
+                const c=document.getElementById('view');
+                const stream=c.captureStream(30);
+                const mime=['video/mp4;codecs=avc1.42002a','video/webm;codecs=vp8'].find(t=>MediaRecorder.isTypeSupported(t));
+                if(!mime)return;
+                const rec=window.duelRecorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:6500000});
+                const pieces=[];
+                rec.ondataavailable=e=>{if(e.data.size)pieces.push(e.data)};
+                rec.onstop=()=>{
+                  stream.getTracks().forEach(t=>t.stop());
+                  const blob=new Blob(pieces,{type:mime});
+                  const player=document.createElement('video');player.muted=true;
+                  player.onloadeddata=()=>{
+                    if(!player.videoWidth)return;
+                    const reader=new FileReader();
+                    reader.onload=()=>{window.duelFrames=reader.result;URL.revokeObjectURL(player.src)};
+                    reader.readAsDataURL(blob);
+                  };
+                  player.src=URL.createObjectURL(blob);
+                };
+                rec.start(500);
+              })()
+              """);
+            if(guard)await web.ExecuteScriptAsync("document.querySelector('#view').dispatchEvent(new MouseEvent('mousedown',{button:2}))");
+        }
+        async Task SaveRecording(string name)
+        {
+            await web.ExecuteScriptAsync("window.duelRecorder?.stop()");
+            for(int i=0;i<36;i++){
+                await Task.Delay(100);
+                if(await web.ExecuteScriptAsync("!!window.duelFrames")!="true")continue;
+                var url=JsonSerializer.Deserialize<string>(await web.ExecuteScriptAsync("window.duelFrames"))!;
+                string file=name+(url.StartsWith("data:video/mp4")?".mp4":".webm");
+                File.WriteAllBytes(Path.Combine(data,file),Convert.FromBase64String(url.Split(',')[1]));
+                return;
+            }
+        }
+        var localSpeech=speech.Speak("Кто у переправы?",true,0,true)&&speech.Speak("Пора к огню.",false,0,true);
+        await Shot("editor");
+        await web.ExecuteScriptAsync("document.querySelector('#start').click()");
+        await Task.Delay(700);await Shot("prologue");
+        await web.ExecuteScriptAsync("document.querySelector('[data-do=begin]')?.click()");
+        await Task.Delay(2700);
+        await Shot("world");
+        await Check(true,"document.querySelectorAll('#actions .empty').length===8","Slots are not empty");
+        await Key("KeyI");await Key("Digit3");
+        await Check(true,"document.querySelectorAll('[data-do=bind-2] svg').length===1","Assign blade");
+        await Key("Digit3");await Click("close");
+        await Key("Space");await Task.Delay(290);await Shot("roll");await Task.Delay(690);
+        await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}))");
+        await Task.Delay(750);
+        await Shot("atlas");
+        var image=JsonSerializer.Deserialize<string>(await web.ExecuteScriptAsync("document.querySelector('#map').toDataURL()"));
+        File.WriteAllBytes(Path.Combine(data,"map.png"),Convert.FromBase64String(image!.Split(',')[1]));
+        await web.ExecuteScriptAsync("document.querySelector('[data-do=scale]').click()");
+        await Task.Delay(400);
+        image=JsonSerializer.Deserialize<string>(await web.ExecuteScriptAsync("document.querySelector('#map').toDataURL()"));
+        File.WriteAllBytes(Path.Combine(data,"town.png"),Convert.FromBase64String(image!.Split(',')[1]));
+        await Click("contacts");await Task.Delay(280);await Shot("contacts");
+        await Check(true,"!!document.querySelector('[data-do^=pin-]')","Missing acquaintances");
+        await web.ExecuteScriptAsync("document.querySelector('[data-do^=pin-]').click()");
+        await Check(true,"!!document.querySelector('[data-do=followPin]')","Missing map pin");
+        await Click("map");
+        await web.ExecuteScriptAsync("(()=>{const c=document.getElementById('map'),b=c.getBoundingClientRect(),p=c.stones[0];c.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:b.x+b.width*p.x/c.width,clientY:b.y+b.height*p.y/c.height}))})()");
+        await Click("jump-home");await Task.Delay(470);
+        await Check(true,"document.getElementById('status').innerText.includes('10:')","Travel time missing");
+        await Key("F5");
+        await web.ExecuteScriptAsync("window.flushProgress?.()");
+        await Task.Delay(500);
+        if(saves.List().Length<2) throw new Exception("Missing autosave or manual save");
+        await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{code:'F9'}));document.querySelector('[data-do=load-0]').click()");
+        await Task.Delay(400);
+        if(await web.ExecuteScriptAsync("document.getElementById('hud').hidden")!="false") throw new Exception("Loading failed");
+        string party=Path.Combine(data,"party.json");
+        if(File.Exists(party)){
+            var group=JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(party));
+            saves.Write(group.GetProperty("id").GetString()!,3,group);
+            await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{code:'F9'}))");
+            await Task.Delay(450);
+            await web.ExecuteScriptAsync("document.querySelector('[data-do=load-0]').click()");
+            await Task.Delay(650);
+            if(!(await web.ExecuteScriptAsync("document.getElementById('status').innerText.includes('Элен')")).Equals("true"))
+                throw new Exception("Party not restored");
+            await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}))");
+            await Task.Delay(2200);
+            await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}))");
+            await Shot("party");
+            await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyI'}))");
+            await Task.Delay(400);
+            if(await web.ExecuteScriptAsync("document.body.innerText.includes('Доспех Заводи')")!="true")
+                throw new Exception("Equipment missing");
+            await Shot("gear");
+        }
+        var tested="Speech "+localSpeech+" • WebView • editor • game • slots • roll • map • town • contacts • travel • quick save • load";
+        foreach(var name in new[]{"smith","inn","post","coming","ferry","boarders","clinic","ore","north","pass","wolves","fight","mill","burnt","tower","night","dream","choice"}){
+            var sample=Path.Combine(data,name+".json");
+            if(!File.Exists(sample))continue;
+            var state=JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(sample));
+            saves.Write(state.GetProperty("id").GetString()!,3,state);
+            await web.ExecuteScriptAsync("document.querySelector('[data-do=close]')?.click();document.dispatchEvent(new KeyboardEvent('keydown',{code:'F9'}))");
+            await Task.Delay(650);
+            await web.ExecuteScriptAsync("document.querySelector('[data-do=load-0]').click()");
+            if(name=="fight")await RecordScene(true);
+            if(name is "ferry" or "smith")await RecordScene();
+            await Task.Delay(1300);
+            if(await web.ExecuteScriptAsync("document.querySelector('#loading').hidden")!="true")
+                throw new Exception(await web.ExecuteScriptAsync("document.body.innerText"));
+            await Shot(name);
+            if(name=="smith"){
+                await Task.Delay(980);await Shot("smith-lift");
+                await Task.Delay(3940);await SaveRecording("smith");
+            }else if(name=="post"){
+                async Task WalkUntil(string code,string needle){
+                    await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{code:'"+code+"'}))");
+                    var test="document.getElementById('interact').innerText.includes('"+needle+"')";
+                    for(int i=0;i<130&&await web.ExecuteScriptAsync(test)!="true";i++)await Task.Delay(60);
+                    await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keyup',{code:'"+code+"'}))");
+                    await Check(true,test,"Unreachable "+needle);
+                }
+                await Key("KeyE");await Task.Delay(330);await Shot("orders");
+                await Check(true,"!!document.querySelector('[data-do=stand]')","Missing orders");
+                await Key("KeyE");await Task.Delay(480);
+                await RecordScene();
+                await WalkUntil("KeyW","трубу");
+                await Task.Delay(440);await Shot("spyglass");
+                await Key("KeyE");await Task.Delay(2100);await Shot("passage");
+                await Check(true,"document.querySelector('.sector.left')?.innerText.includes('Тёмные силуэты')","Wrong pass");
+                await Key("KeyE");await Task.Delay(200);
+                await WalkUntil("KeyA","Западная");
+                await Task.Delay(540);await Shot("warning");await Key("KeyE");await Task.Delay(1040);
+                await Shot("alarm");
+                for(int i=0;i<60&&await web.ExecuteScriptAsync("!!document.querySelector('#modal [data-do=close]')")!="true";i++)await Task.Delay(130);
+                await Check(true,"document.body.innerText.includes('Два свистка')","Missed signal");
+                await SaveRecording("watch");await Shot("answer");await Key("KeyE");
+                await Task.Delay(490);await Key("KeyE");await Task.Delay(390);
+                await Check(true,"document.body.innerText.includes('Разделить вахту')","Missing final choice");
+                await Shot("bell");await Click("answer-2");await Task.Delay(390);
+                await Check(true,"document.body.innerText.includes('Час добровольцев')","Wrong ending");
+                await Shot("ending");await Click("close");
+            }else if(name=="ferry"||name=="boarders"){
+                const string held="document.getElementById('interact').innerText.includes('Тянуть трос')";
+                await Check(true,held,"Winch out of range");
+                if(name=="ferry"){
+                    await Check(true,"document.getElementById('labels').innerText.includes('Зажечь Искрой')","Prow target missing");
+                    await web.ExecuteScriptAsync("document.querySelector('#view').dispatchEvent(new MouseEvent('mousedown',{button:0}));document.dispatchEvent(new MouseEvent('mouseup',{button:0}))");
+                    await Task.Delay(580);
+                }
+                await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE'}))");
+                await Task.Delay(1350);
+                await Check(true,"!!document.querySelector('.rope')","Winch didn't turn");
+                if(name=="ferry")await Shot("winch");
+                const string done="!document.getElementById('quest').innerText.startsWith('Паром без рулевого')";
+                for(int i=0;i<80&&await web.ExecuteScriptAsync(done)!="true";i++)await Task.Delay(110);
+                await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyE'}))");
+                await Task.Delay(940);
+                var heading=name=="ferry"?"Чужой огонь":"Из-под воды";
+                await Check(true,"document.getElementById('quest').innerText.includes('"+heading+"')","Ferry outcome missing");
+                await Shot(name=="ferry"?"rescue":"drowned");
+                if(name=="ferry"){
+                    await Task.Delay(1600);
+                    await SaveRecording("ferry");
+                    await Key("KeyJ");await Task.Delay(280);await Shot("ferry-journal");
+                    await Check(true,"document.body.innerText.includes('Рута ждёт')","Journal missing ferry");
+                    await Click("close");
+                }
+            }else if(name=="fight"){
+                await Check(true,"document.getElementById('interact').innerText.includes('Блок')","Block not active");
+                await web.ExecuteScriptAsync("document.dispatchEvent(new MouseEvent('mouseup',{button:2}))");
+                await Task.Delay(150);
+                await Key("Tab");await Task.Delay(110);
+                await Check(true,"document.getElementById('tip').innerText.includes('Снять захват')","Target missing");
+                await Key("Tab");await Task.Delay(110);
+                await Check(false,"document.getElementById('tip').innerText.includes('Снять захват')","Tab release failed");
+                await Key("Tab");await Key("KeyX");await Task.Delay(110);
+                await Check(false,"document.getElementById('tip').innerText.includes('Снять захват')","X release failed");
+                await web.ExecuteScriptAsync("document.querySelector('#view').dispatchEvent(new MouseEvent('mousedown',{button:0}));document.dispatchEvent(new MouseEvent('mouseup',{button:0}))");
+                await Task.Delay(306);await Shot("slash");await Task.Delay(570);
+                await web.ExecuteScriptAsync("document.querySelector('#view').dispatchEvent(new MouseEvent('mousedown',{button:1}));document.dispatchEvent(new MouseEvent('mouseup',{button:1}))");
+                await Task.Delay(226);await Shot("thrust");await Task.Delay(880);
+                await Check(true,"document.getElementById('interact').innerText.includes('Обыскать')","Missing loot");
+                await Shot("corpse");await Key("KeyE");await Task.Delay(160);
+                await Check(false,"document.getElementById('interact').innerText.includes('Обыскать')","Duplicate loot");
+                await Key("Space");await Task.Delay(1200);
+                await SaveRecording("combat");
+            }else if(name=="mill"){
+                await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyJ'}))");
+                await Task.Delay(450);
+                if(await web.ExecuteScriptAsync("document.body.innerText.includes('Лесопилка работает')")!="true")throw new Exception("Mill state missing");
+                await Shot("journal");
+            }else if(name=="choice"){
+                await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE'}))");
+                if(await web.ExecuteScriptAsync("!!document.querySelector('[data-do=signal-left]')")!="true")throw new Exception("No beacon in range");
+                await web.ExecuteScriptAsync("document.querySelector('[data-do=signal-left]').click()");
+                await Task.Delay(320);
+                if(await web.ExecuteScriptAsync("document.querySelector('#modal').innerText.includes('Мира')")!="true")throw new Exception("No survivor on waking");
+                await web.ExecuteScriptAsync("document.querySelector('[data-do=close]').click()");
+                await Task.Delay(550);
+                if(await web.ExecuteScriptAsync("document.querySelector('#hud').classList.contains('dream')")!="false")throw new Exception("Did not wake up");
+                await Shot("awake");
+            }else if(name=="dream"){
+                if(await web.ExecuteScriptAsync("document.getElementById('hud').classList.contains('dream')")!="true")throw new Exception("Dream missing");
+                await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}))");
+                await Task.Delay(950);
+                await web.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}))");
+                await Shot("walk");
+            }
+            tested+=" • "+name;
+        }
+        File.WriteAllText(Path.Combine(data,"ok.txt"),tested);
+        closing=true;Close();
+    }
+    void Message(object? sender,CoreWebView2WebMessageReceivedEventArgs args)
+    {
+        if(args.Source!=Url)return;
+        void Reply(object obj)=>web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(obj));
+        try
+        {
+            var msg=JsonSerializer.Deserialize<JsonElement>(args.WebMessageAsJson);
+            switch(msg.GetProperty("cmd").GetString())
+            {
+                case "list":ready=true; Reply(new {cmd="list",entries=test?saves.List():Array.Empty<object>(),folder=test?saves.Folder:"",preview=!test}); break;
+                case "voice":
+                    if(!test){
+                        var line=msg.GetProperty("line").GetString()??"";
+                        if(!speech.Speak(line,msg.GetProperty("low").GetBoolean(),msg.GetProperty("rate").GetInt32()))
+                            Reply(new {cmd="silent"});
+                    }
+                    break;
+                case "hush":speech.Stop();break;
+                case "save":
+                    if(!test)break;
+                    int slot=msg.GetProperty("slot").GetInt32();
+                    var state=msg.GetProperty("state");
+                    saves.Write(state.GetProperty("id").GetString()!,slot,state);
+                    Reply(new {cmd="saved",slot});
+                    break;
+                case "folder":
+                    if(!test)break;
+                    Directory.CreateDirectory(saves.Folder);
+                    Process.Start(new ProcessStartInfo(saves.Folder){UseShellExecute=true});break;
+                case "fullscreen":Toggle();break;
+                case "quit":Close();break;
+            }
+        }
+        catch(Exception ex){Reply(new {cmd="error",error=ex.Message});}
+    }
+}

@@ -1,0 +1,40 @@
+# Local builds and dependencies
+bin/
+obj/
+/dist/
+/artifacts/
+/deps/
+/preview*/
+*.zip
+*.nupkg
+*.dll
+*.exe
+*.pdb
+*.user
+.vs/
+.vscode/
+.idea/
+node_modules/
+
+# Player data, test runs and local settings
+/playtest*/
+Saves/
+WebView/
+*.WebView2/
+*.log
+*.lnk
+*.bak
+.env
+.env.*
+Thumbs.db
+Desktop.ini
+
+# Local archive of the nanoCAD prototype
+/NanoCAD/
+/build.ps1
+/icon.ps1
+/NuGet.Config
+/Play-nanoCAD.cmd
+/docs/README-legacy.md
+/tests/close-check.ps1
+/tests/nanocad.ps1
