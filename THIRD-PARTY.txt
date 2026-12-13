@@ -1,4 +1,4 @@
-Полярис. Конец времён · 0.4.0 · Windows x64
+Полярис. Конец времён · Windows x64
 
 Условия в файле LICENSE относятся к оригинальным материалам игры.
 Сторонние компоненты сохраняют собственные условия.
@@ -22,6 +22,12 @@ Microsoft.Web.WebView2 1.0.2903.40
   в самостоятельный EXE. Условия и уведомления приведены в файлах
   licenses/DOTNET-LICENSE.TXT, licenses/DOTNET-THIRD-PARTY-NOTICES.TXT
   и licenses/WindowsDesktop-LICENSE.txt.
+
+nanoCAD 26 x64
+  Плагин LastBell.NanoCAD.dll использует установленную платформу nanoCAD.
+  Библиотеки hostmgd.dll и hostdbmgd.dll берутся из каталога платформы
+  при сборке и не входят в комплект игры. Для самостоятельного запуска
+  LastBell.exe установка nanoCAD не требуется.
 
 Литературный источник
   Говард Филлипс Лавкрафт, «Полярис» (Polaris).
