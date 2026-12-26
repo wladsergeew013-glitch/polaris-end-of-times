@@ -19,7 +19,7 @@ let game=createGame({...defaults},''),render,appearance={...defaults},angle=-.35
 let editor=true,panel='',entries=[],folder='',track='',talk,partner,held=false,drag=false,mouseX,mouseY;
 let last=performance.now(),nextAuto=0,cool=0,swing=0,saveTimer,toastTimer,delay=0,timeOfMusic=0;
 let focusId="",hauling=false,ambient;
-let muted=false,audio,world=true,right=false,charging=false,pending=null,embedded=false;
+let muted=false,audio,world=true,right=false,charging=false,pending=null;
 let category='all',lootIndex=-1;
 let manualOnly=true,preview=true,chosen='blade',sideTab='quests',voices=true,blood=true;
 function voice(id,line){
@@ -61,7 +61,7 @@ function music(t){
 }
 function receive(a){
   if(a.cmd==='list'){
-    embedded=!!a.embedded;preview=!!a.preview;manualOnly=a.manualOnly!==false;
+    preview=!!a.preview;manualOnly=a.manualOnly!==false;
     entries=a.entries.sort((a,b)=>b.date-a.date);folder=a.folder;
     if(editor)paint();
     if(panel==='saves')savesMenu();
@@ -74,7 +74,6 @@ function receive(a){
   if(a.cmd==='silent'&&voices){voices=false;say('Голос Windows недоступен. Остались субтитры.')}
   if(a.cmd==='error'&&panel==='writing'){return confirmExit(a.error)}
   if(a.cmd==='error')say('Ошибка сохранения • '+a.error);
-  if(a.cmd==='model')say('Игра открыта в модели • BELLSTOP вернёт чертёж');
 }
 function send(a){
   if(native)native.postMessage(a);
@@ -118,7 +117,7 @@ function start(){
   if(!name){$('name').focus();return say('Укажите имя героя')}
   const id=Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,'0')).join('');
   const fresh=createGame({...appearance,name,race:0},id);
-  Object.assign(fresh,{x:-148,z:117,yaw:1.074,pitch:.16});fresh.flags.onRoad=true;
+  Object.assign(fresh,{x:-148,z:117,yaw:1.074,pitch:.076});fresh.flags.onRoad=true;
   enter(fresh);save();
   const line='Я знаю, какая ступень на северной башне скрипит под сапогом. Знаю, как свистит с крыши мой друг Руан. Сегодня на стене я '+(appearance.body?'задремала. Открыла':'задремал. Открыл')+' глаза — кругом трава по пояс. Незнакомая женщина уверяет, что я '+(appearance.body?'выросла':'вырос')+' в этой деревне.';
   display('intro','<div class="eyebrow">Старый тракт　 ·　 Акт I</div><h2>'+episode+'</h2>'+rule+
@@ -301,7 +300,7 @@ function act(key){
   if(key==='close')return resume();
   if(key==='road'){resume();track='';return say('WASD · идите к столбу на развилке')}
   if(key==='begin'||key==='skip'){
-    Object.assign(game,{x:0,z:24,yaw:0,pitch:.22});game.flags.onRoad=false;
+    Object.assign(game,{x:0,z:24,yaw:0,pitch:.156});game.flags.onRoad=false;
     game.training=key==='begin';resume();
     if(game.training){voice('elen','Сначала покажи, как ты держишь клинок. Ударь по чучелу.');say('WASD · к соломенному чучелу слева')}
     else say('Узнайте у Рады, найдётся ли работа');

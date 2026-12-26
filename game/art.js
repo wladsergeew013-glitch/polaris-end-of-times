@@ -19,15 +19,15 @@ export function mesh(parent,g,c,x=0,y=0,z=0){
   let m=new T.Mesh(g,paint.get(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;
 }
 export function box(p,c,x,y,z,w,h,d){
-  const m=mesh(p,cached('box',()=>new T.BoxGeometry()),c,x,y,z);m.scale.set(w,h,d);return m;
+  const m=mesh(p,cached('box',()=>new T.BoxGeometry()),c,x,y,z);m.scale.set(w,h,d);m.userData.primitive=1;return m;
 }
 export function ball(p,c,x,y,z,a,b=a,d=a,k=0){
-  const m=mesh(p,cached('ico'+k,()=>new T.IcosahedronGeometry(1,k)),c,x,y,z);m.scale.set(a,b,d);return m;
+  const m=mesh(p,cached('ico'+k,()=>new T.IcosahedronGeometry(1,k)),c,x,y,z);m.scale.set(a,b,d);m.userData.primitive=2;return m;
 }
 export function cyl(p,c,x,y,z,t,b,h,n=8){
   let ratio=Math.round(100*t/b)/100;
   const m=mesh(p,cached('c'+ratio+'-'+n,()=>new T.CylinderGeometry(ratio,1,1,n)),c,x,y,z);
-  m.scale.set(b,h,b);return m;
+  m.scale.set(b,h,b);m.userData.primitive=3;return m;
 }
 export function bar(p,c,a,b,r,t=r,n=6){
   const v=new T.Vector3(...a),d=new T.Vector3(...b).sub(v);v.addScaledVector(d,.5);
@@ -39,17 +39,20 @@ export function face(p,c,verts){
   const m=mesh(p,g,c);m.userData.single=true;return m;
 }
 const solid=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.86,side:T.DoubleSide});
-export function bake(root,shadow=true){
+export function bake(root,shadow=true,finish=null){
   if(!root.children.length)return;
   root.updateWorldMatrix(true,true);
   const world=new T.Matrix4().copy(root.matrixWorld).invert(),v=new T.Vector3(),m=new T.Matrix4();
   let length=0;root.traverse(o=>{if(o.isMesh)length+=o.geometry.attributes.position.count*3});
   const pos=new Float32Array(length),colors=new Float32Array(length);
+  const grain=finish?new Float32Array(length):null;
   let i=0;
   root.traverse(o=>{
     if(!o.isMesh)return;
     const attr=o.geometry.attributes.position,cc=o.geometry.attributes.color,c=o.material.color;m.multiplyMatrices(world,o.matrixWorld);
+    const write=finish?.map(o,grain);
     for(let k=0;k<attr.count;k++){
+      if(write)write(k,i);
       v.fromBufferAttribute(attr,k).applyMatrix4(m);v.toArray(pos,i);
       if(cc){colors[i]=cc.getX(k);colors[i+1]=cc.getY(k);colors[i+2]=cc.getZ(k)}
       else c.toArray(colors,i);
@@ -58,12 +61,13 @@ export function bake(root,shadow=true){
     if(o.userData.single)o.geometry.dispose();
   });
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('color',new T.BufferAttribute(colors,3));g.computeVertexNormals();
-  root.clear();const result=new T.Mesh(g,solid);result.castShadow=shadow;result.receiveShadow=true;result.userData.single=true;root.add(result);
+  if(grain)g.setAttribute("joinery",new T.BufferAttribute(grain,3));
+  root.clear();const result=new T.Mesh(g,finish?.material||solid);result.castShadow=shadow;result.receiveShadow=true;result.userData.single=true;root.add(result);
 }
 export function dispose(root){root.traverse(o=>{if(o.userData.single)o.geometry.dispose();if(o.skeleton)o.skeleton.dispose()});root.removeFromParent()}
-export const skins=[0xf1ba87,0xcd875d,0x985237,0x613a31,0xc79991,0x808d5b];
-export const hairs=[0x392239,0x914128,0xe29b47,0xf5dfb1,0x293449,0x9ba9b7];
-export const cloths=[0x16668a,0x258162,0xb03c32,0x684494,0x435169,0xbe7127];
+export const skins=[0xe0aa84,0xbd8164,0x8c533a,0x57372c,0xbd8b79,0xb99a74];
+export const hairs=[0x462e25,0x70381f,0xaf7944,0xe2cca0,0x282424,0x908679];
+export const cloths=[0x295a83,0x2d6851,0x8d3f32,0x60475f,0x444557,0xb77936];
 export const brass=0xe6a348,edge=0xffd685,iron=0x465269,steel=0x8195a9,ink=0x242034,hide=0x5c3027,leather=0x8e482c;
 const bone=0xeee0be;
 // Humanoids use the smooth profiled meshes in figures.js.

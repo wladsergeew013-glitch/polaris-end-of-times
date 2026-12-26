@@ -8,6 +8,7 @@ import {raceOf,peoples,postHere,signpost,unlocked,siteName,speciesName,stamina} 
 import {paper} from './paper.js';
 import {act,condition,hour,deadlines,millNames,remaining,goods,date,night,beacons,atFlame,dreamInfo} from './cycle.js';
 import {skins,hairs,cloths} from './art.js';
+import {faceOptions} from './portraits.js';
 import {modes} from './world.js';
 import {objects,people,companions,visibleNPC,visibleObject,npcAt,sites,object,region,regions,goal,target,skillNames,level,dist,clamp,active} from './world.js';
 export const $=id=>document.getElementById(id);
@@ -19,12 +20,12 @@ export const button=(key,label,cls='',off=false)=>'<button data-do="'+key+'" cla
 export const headings=(small,big)=>'<div class="row split"><div><div class="eyebrow">'+small+'</div><h2>'+big+'</h2></div>'+button('close','×','close')+'</div>';
 export const time=hour;
 export const bar=(n,cls='')=>'<div class="bar '+cls+'"><i style="width:'+n+'%"></i></div>';
-export const defaults={name:'Рен',skin:0,hair:1,body:0,style:0,cloth:0,face:2,race:0};
-const options={body:['Пол','Мужчина','Женщина'],face:['Лицо','Мягкие черты','Шрамы','Борода'],style:['Причёска','Ветер','Длинные','Узел']};
+export const defaults={name:'Рен',skin:0,hair:1,body:0,style:0,cloth:0,features:0,face:0,race:0};
+const options={body:['Пол','Мужчина','Женщина'],features:['Лицо',...faceOptions[0]],face:['Приметы','Нет','Шрам','Борода'],style:['Причёска','Ветер','Длинные','Узел']};
 const palette={skin:['Тон кожи',skins],hair:['Волосы',hairs],cloth:['Цвет одежды',cloths]};
 export function editorHTML(h,latest,preview=true){
   const field=(title,value)=>'<div class="field"><span>'+title+'</span><div class="value">'+value+'</div></div>';
-  const fields=field('Народ','Человек')+Object.entries(options).map(([k,[title,...list]])=>field(title,button('prev-'+k,'‹')+list[h[k]]+button('next-'+k,'›'))).join('');
+  const fields=Object.entries(options).map(([k,[title,...list]])=>field(title,button('prev-'+k,'‹')+(k==='features'?faceOptions[+!!h.body]:list)[h[k]||0]+button('next-'+k,'›'))).join('');
   const colors=Object.entries(palette).map(([k,[title,arr]])=>field(title,arr.map((c,i)=>'<button aria-label="'+title+' '+(i+1)+'" style="background-color:#'+c.toString(16).padStart(6,'0')+'" data-do="'+k+'-'+i+'" class="sw '+(h[k]===i?'chosen':'')+'"></button>').join(''))).join('');
   $('editor').innerHTML=`<div class="brand"><h1>Полярис</h1><div class="eyebrow subtitle">Конец времён</div><div class="episode">Акт I  ·  ${act}</div></div>
     <div class="turn"><input id="pose-time" type="range" min="0" max="1000" value="0" aria-label="Кадр движения" hidden>
@@ -44,7 +45,7 @@ export function changeHero(h,key){
   if(k==='random'){
     for(let id in options)h[id]=Math.floor(Math.random()*(options[id].length-1));
     for(let id in palette)h[id]=Math.floor(Math.random()*6);
-  }else if(options[v]){let n=options[v].length-1;h[v]=(h[v]+(k==='prev'?-1:1)+n)%n}
+  }else if(options[v]){let n=options[v].length-1;h[v]=((h[v]||0)+(k==='prev'?-1:1)+n)%n}
   else if(palette[k])h[k]=+v;
   h.race=0;
   if(h.body&&h.face===2)h.face=k==='prev'&&v==='face'?1:0;

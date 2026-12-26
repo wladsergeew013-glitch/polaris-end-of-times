@@ -109,10 +109,10 @@ export function duel(rig){
   }
   function archery(s,run,strength){
     const c=clamp(s.charge||0),pull=ease(c),lift=.77*ease(c/.19)+.23*pull;
-    const guide=mix(.154,.187,lift);
+    const guide=mix(.154,-.103,lift);
     pivot(-.38-.591*lift,.057,0);
-    reach(1,guide,.988+.47*lift,.359+.257*lift,-.21*(1-lift),1.01+.56*lift,.06*(1-lift));
-    reach(0,-.285+.245*lift-.091*pull,.926+.532*lift,.153+.263*lift-.412*pull,.052,.15+1.24*lift,-.25*lift);
+    reach(1,guide,.988+.526*lift,.359+.292*lift,-.21*(1-lift)+.18*lift,1.01+.56*lift,.06*(1-lift));
+    reach(0,-.285+.073*lift-.011*pull,.926+.643*lift,.153+.242*lift-.299*pull,.15,.15+1.27*lift,-.25*lift);
     feet(0,.035+.026*lift,.65,run,1);
     if(s.aiming){
       q.setFromAxisAngle(up.set(1,0,0),s.pitch*lift*.8);
@@ -170,7 +170,7 @@ export function duel(rig){
     b.joint.rotation.x=-.215-.82*Math.max(0,counter)-.4*run*sway;
     if(guard>.01){
       reach(1,.125,1.259,.31,-.27,.825,-.42,guard);
-      hands[1].setGrip(guard>.62);
+      hands[1].setGrip(false);
     }
     if(dead&&!attack){
       head.rotation.x+=.128;torso.rotation.z+=.05*Math.cos(t*2.35);

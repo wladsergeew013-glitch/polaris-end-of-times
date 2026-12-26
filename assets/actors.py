@@ -14,6 +14,7 @@ sc.collection.children.link(library)
 hero=bpy.data.collections.new("01 · The ferryman")
 sc.collection.children.link(hero)
 palette={
+ "flesh":"b77951","lash":"291815","waterline":"864433","madder":"691d1b","north":"892922","pattern":"ead6ab","bone":"cdb583","pitch":"2d2323",
  "skin":"b77951","cheek":"ad654b","lip":"834839","crease":"4c2822","brow":"301d17",
  "eyes":"c8bba4","iris":"4e7567","irisDark":"142325","spark":"fff8df","mouth":"3a231f",
  "hair":"593220","hairEdge":"8c5534","hairDark":"321d17","pupil":"100f11","stubble":"49291e",
@@ -122,131 +123,11 @@ def interpol(rows,y):
         v=(c[j]-a[j])/(c[0]-a[0])*(c[0]-b[0]);w=(d[j]-b[j])/(d[0]-b[0])*(c[0]-b[0])
         return b[j]+v*f+(3*(c[j]-b[j])-2*v-w)*f*f+(2*(b[j]-c[j])+w+v)*f*f*f
     return [y]+[curve(j) for j in range(1,len(b))]
-# Continuous cheek, eyelid socket, nose, jaw and chin surface.
-for soft in (False,True):
-    m=Form('Softer' if soft else 'Angular')
-    shape=[(-.128,.009,.014,.080),(-.122,.036,.042,.054),(-.104,.064,.071,.024),(-.083,.084,.093,.003),
-           (-.05,.094,.108,-.009),(-.023,.098,.116,-.014),(.009,.096,.112,-.017),(.03,.097,.119,-.017),
-           (.071,.098,.118,-.017),(.114,.083,.101,-.017),(.142,.044,.058,-.017),(.151,.003,.006,-.017)]
-    def portrait(p,u,v,a,j):
-        x=abs(p[0]);y=p[1];t=clamp(v*4)
-        p[0]*=1-(.126 if soft else .018)*gauss(y,-.095,.048)
-        if t==0:return
-        # plane of the face, orbit, nasolabial and cheek creases
-        z=.011*gauss(x,.048,.042)*gauss(y,-.029,.041)
-        z+=.011*gauss(x,.039,.037)*gauss(y,.021+.055*x,.013)
-        z-=.0105*gauss(x,.041,.024)*gauss(y,.001,.012)
-        z+=.004*gauss(x,.032,.031)*gauss(y,.005,.033)
-        z-=.004*gauss(x,.068,.017)*gauss(y,-.063,.022)
-        z+=.0095*gauss(x,0,.033)*gauss(y,-.107,.018)
-        z+=.009*gauss(x,0,.04)*gauss(y,-.072,.022)
-        z-=.0038*gauss(x,.026+(.045+y)*-.42,.005)*gauss(y,-.061,.014)
-        z+=.021*gauss(x,0,.012)*gauss(y,-.015,.043)
-        z+=.024*gauss(x,0,.016)*gauss(y,-.035,.013)
-        z+=.015*gauss(x,.015,.008)*gauss(y,-.042,.009)
-        p[2]+=z*t*(.915 if soft else 1)
-        p[3]*=1-t*(.30*gauss(x,.04,.027)*gauss(y,.008,.015)+.25*gauss(x,.011,.021)*gauss(y,-.049,.005)+.16*gauss(x,.06,.02)*gauss(y,-.063,.022))
-        if not soft:p[3]*=1-.078*t*gauss(y,-.093,.037)
-    m.loft('skin',[interpol(shape,-.128+.279*j/63) for j in range(64)],portrait,80)
-    for s in [-1,1]:
-        m.oval('crease',s*.011,-.045,.121 if not soft else .119,.0052,.0027,.003,.28*s,n=10)
-        # narrow eyes with shaped upper and lower lids, fine dark waterline
-        m.oval('brow',s*.04,.001,.095,.0238,.0091,.0055,s*.06,14)
-        m.oval('eyes',s*.04,.0007,.0965,.0217,.0082,.0053,s*.072,16)
-        m.oval('irisDark',s*.039,.001,.101,.0083,.0082,.002,0,12)
-        m.oval('iris',s*.039,.0008,.102,.0068,.0068,.0018,0,12)
-        m.oval('pupil',s*.039,.0013,.1034,.0039,.0046,.0012,0,12)
-        m.oval('spark',s*.039-.0024,.004,.1043,.00163,.00159,.0007,0,8)
-        m.trace('skin',[(s*.017,0,.098,.002),(s*.028,.0079,.100,.0037),(s*.044,.0105,.100,.004),(s*.059,.0061,.093,.0048),(s*.068,.003,.084,.001)],smooth=3)
-        m.trace('brow',[(s*.018,.001,.101,.0005),(s*.032,.007,.103,.0011),(s*.047,.008,.101,.0014),(s*.062,.004,.097,.0004)],smooth=3,n=5)
-        m.trace('skin',[(s*.018,-.003,.1,.001),(s*.033,-.008,.101,.0035,.84),(s*.053,-.007,.098,.0037,.89),(s*.067,.002,.088,.001)],smooth=3)
-        m.trace('hairDark',[(s*.012,.019,.113,.002),(s*.024,.022,.111,.0058),(s*.046,.026,.106,.0052),(s*.062,.027,.093,.004),(s*.079,.021,.075,.0005)],flat=.59,smooth=3)
-        m.trace('hair',[(s*.017,.023,.114,.0006),(s*.039,.029,.109,.002),(s*.058,.029,.098,.0013),(s*.074,.026,.083,.0003)],flat=.6,smooth=3)
-        m.trace('lip',[(0,-.067,.111,.0026),(s*.009,-.066,.111,.0039),(s*.025,-.069,.104,.002),(s*.035,-.071,.096,.001)],flat=.8,smooth=3)
-    m.oval('lip',0,-.074,.108,.028,.0056,.0048,n=18,shade=1.28)
-    m.trace('mouth',[(-.035,-.071,.097,.0008),(-.018,-.07,.111,.0015),(0,-.0705,.114,.0013),(.019,-.07,.11,.0015),(.035,-.071,.097,.0008)],smooth=3,n=5)
-    m.finish()
-for elf in [False,True]:
-    m=Form('Elven ears' if elf else 'Ears')
-    for s in [-1,1]:
-        m.oval('skin',s*.1,-.013,-.009,.017,.041,.022,-s*.2,n=14)
-        m.oval('cheek',s*.112,-.009,.001,.008,.026,.014,-s*.21,n=12,shade=.65)
-        tip=(s*.222,.096,-.071,.001) if elf else (s*.112,.026,-.008,.004)
-        m.trace('skin',[(s*.102,-.043,.005,.006),(s*.12,-.009,.002,.005),(s*(.146 if elf else .119),.023,-.01,.016 if elf else .006),tip,(s*.102,.019,.001,.007)],smooth=4,flat=.78)
-        m.trace('skin',[(s*.108,-.024,.012,.002),(s*.115,.001,.011,.003),(s*.112,.009,.009,.001)],smooth=3)
-        if elf:m.oval('brass',s*.106,-.047,.008,.005,.011,.006)
-    m.finish()
-m=Form('Notch')
-for c,z,x in [('crease',0,0),('skin',.001,.002)]:
-    m.trace(c,[(.067+x,.07,.073+z,.0005),(.051+x,.034,.1+z,.0021),(.044+x,.017,.108+z,.0014)],smooth=3)
-    m.trace(c,[(.04+x,-.013,.105+z,.0017),(.033+x,-.034,.112+z,.0014),(.032+x,-.044,.109+z,.0006)],smooth=3)
-m.finish()
-# Swept cap. Each crest follows a lock from the part to the nape.
-for style in range(3):
-    m=Form(['Windswept','River','Topknot'][style])
-    def hair(p,u,v,a,j):
-        k=j/17
-        line=.063 if style!=2 else .072
-        fall=(1-clamp((v-.09)/.65))*(.063+max(0,-v)*(.087 if style!=1 else .199))
-        p[1]-=fall*(1-k)**1.44
-        p[0]+=(-.012 if style==0 else .002)*k
-        p[2]-=max(0,-v)*fall*(1-k)*.42
-        p[3]*=.91+.105*cos(29*a+5*k)+.1*sin(17*a+2*k)
-    m.loft('hairDark',[(.065+.105*sin(i/17*1.56),.104*cos(i/17*1.56),.128*cos(i/17*1.56),-.017) for i in range(18)],hair,72)
-    rng=random.Random(243)
-    for j in range(28):
-        a=j*tau/28;u=sin(a);v=cos(a)
-        points=[];front=max(0,v);back=max(0,-v)
-        line=.063-(1-clamp((v-.09)/.65))*(.062+back*.078)
-        for k in range(7):
-            t=k/6
-            b=a-.26*(1-t)*front+.04*cos(4*t+j)
-            r=sin(t*1.68)
-            x=sin(b)*r*.105-(1-t)*.021
-            y=line+(.159-line)*cos(t*1.51)
-            z=cos(b)*r*.122-.019
-            if v<.4:
-                y+=.043*(1-t)*t;z-=.044*t*t
-            if v>.35:y+=.015*sin(t*pi)+.013*u*t*t
-            if style==1 and v<.47:
-                y-=t**5*(.13+.16*back+.031*sin(j*3));z-=t**2*.045
-            if style==2 and v<.25:
-                z-=.049*sin(t*pi);y+=.038*sin(t*pi)
-            if style==0:
-                x+=.023*sin(pi*t)-.021*t*t*front
-                y+=.019*sin(t*pi)*front-.014*t*t*cos(j*2.7)
-            w=(.012+.006*rng.random())*(.44+sin(pi*t)**.48)
-            points.append((x,y,z,w if k<6 else .0012,.7+.36*sin(pi*t)))
-        m.trace('hair' if j%4 else 'hairDark',points,flat=.69,n=10,smooth=2,guide=(u,.15,v),flutes=4)
-        if j%2==0:
-            streak=[(x+u*r*.59,y+r*.48,z+v*r*.57,.0017 if i not in (0,5) else .0003,.74) for i,(x,y,z,r,_) in enumerate(points[1:])]
-            m.trace('hairEdge',streak,n=4,smooth=2)
-    if style==0:
-        for i in range(12):
-            u=i/11
-            m.trace('hair' if i%3 else 'hairDark',[(.063,.104,-.041+u*.104,.009),(.049-u*.04,.158-u*.018,.033+u*.045,.019),(-.012,.179-u*.05,.039+u*.064,.019),(-.062,.147-u*.06,.043+u*.067,.015),(-.101+.035*u,.076-.037*u,.033+.053*u,.001)],flat=.66,n=10,smooth=3,guide=(0,.7,.7),flutes=4)
-    if style==2:
-        m.oval('hair',0,.118,-.142,.07,.066,.071,n=20)
-        m.band('hide',.104,.064,.066,.018,-.146,n=18)
-        for i in range(12):
-            a=tau*i/12
-            m.trace('hair' if i%2 else 'hairDark',[(.024*sin(a),.138,-.17,.017),(.03*sin(a),.056,-.193+.036*cos(a),.02),(.022*sin(a)-.011,-.079,-.219+.037*cos(a),.017),(.016*sin(a)+.008,-.199+.02*cos(3*a),-.235+.021*cos(a),.012),(.011*sin(a)+.021,-.245+.037*sin(i*7),-.218+.016*cos(a),.001)],flat=.72,n=8,smooth=3)
-    m.finish()
-for dwarf in (False,True):
-    m=Form('Braids' if dwarf else 'Salt beard')
-    for j in range(-19,20):
-        u=j/19;a=abs(u);x=.093*sin(1.43*u);z=.111-.091*a**2
-        y=-.083+.103*a**3;length=(.156 if dwarf else .05)+.031*a**3+.007*sin(j*6.92)+.002*cos(j*3.1)
-        shade=.72+.23*cos(2.4*j)
-        m.trace('hairDark' if j%4==0 else 'hair',[(x,y,z,.009,shade),(x*1.015,y-.018,z+.004,.010,shade+.38),
-          (x*.95,y-length*.66,z+.004,.008,shade+.16),(x*(.58 if dwarf else .78),y-length-.005*cos(7*j),z+(.046 if dwarf else .005),.0004)],n=7,flat=1.03,smooth=2,flutes=3)
-    for s in (-1,1):
-        m.trace('hairDark',[(0,-.061,.115,.007),(.014*s,-.058,.114,.008),(.032*s,-.064,.108,.009),(.047*s,-.083,.1,.009),(.054*s,-.095,.094,.001)],n=11,smooth=3,flutes=4)
-        if dwarf:
-            for j in range(10):
-                m.oval('hair',s*(.041+.01*sin(j*3)),-.105-j*.016,.132+.002*j,.019,.019,.02,s*.35,n=9)
-            m.band('brass',-.237,.027,.028,.022,.15,s*.042,12)
-    m.finish()
+def module(name):
+    file=ROOT/'assets'/name
+    exec(compile(file.read_text(encoding="utf-8"),str(file),'exec'),globals())
+
+module("heads.py")
 
 # The wrist is the local origin. The prop axis runs through the curled fingers.
 for closed in (False,True):
@@ -267,8 +148,8 @@ for closed in (False,True):
                   (.008,-.103-l*.044,z-.002,r*.89),(.021+.005*i,-.102-l*.059+i*.004,z-.005,r*.83),
                   (.033+.005*i,-.107-l*.057+i*.004,z-.005,r*.6),(.037+.005*i,-.104-l*.058+i*.004,z-.005,.001)]
         m.trace('skin',path,n=9,smooth=2)
-        m.oval('skin',-.022,-.076,z,.012,.014,.013,n=8,shade=.95)
-        m.trace('skin',[(-.03,-.075,z,.003),(-.033,-.051,z*.72,.003),(-.031,-.018,z*.48,.001)],n=5,smooth=1)
+        m.oval('skin',-.021,-.078,z,.009,.012,.011,n=8,shade=.95)
+        m.trace('skin',[(-.029,-.075,z,.0014),(-.032,-.051,z*.72,.0016),(-.029,-.018,z*.48,.00051)],n=5,smooth=1)
     if closed:
         thumb=[(.006,-.021,.031,.023),(.022,-.027,.058,.022),(.047,-.042,.061,.018),(.064,-.064,.049,.016),(.064,-.083,.033,.014),(.06,-.088,.025,.002)]
     else:
@@ -279,7 +160,7 @@ for closed in (False,True):
 # Tapering guard, fuller, darker tang and blade bevels on a separate material.
 for fine in [False,True]:
     m=Form('Ward' if fine else 'Wayfarer')
-    h=1.078 if fine else .91;metal='steel' if fine else 'old'
+    h=1.029 if fine else .877;metal='steel' if fine else 'old'
     m.band('wax',-.01,.024,.024,.245,n=14)
     for i in range(11):
         m.band('hide' if fine else 'suede',-.112+.019*i,.025,.026,.018,n=12)
@@ -295,17 +176,17 @@ for fine in [False,True]:
     blade=[(.139,1),(.186,1.09),(.245,.95),(.41,.90),(.62,.85),(.805,.73),(.899,.52),(1,.007)]
     for s in [-1,1]:
         for edge in [-1,1]:
-            for col,points in [(metal,[(0,.008),(.19,.012),(.32,.016),(.72,.012)]),('edge' if fine else 'silver',[(.72,.012),(.96,.002),(1,.0003)])]:
+            for col,points in [(metal,[(0,.008),(.19,.0088),(.32,.014),(.72,.0103)]),('edge' if fine else 'silver',[(.72,.0103),(.96,.002),(1,.0003)])]:
                 rows=[]
                 for i,(y,w) in enumerate(blade):
                     off=(.0023 if not fine else 0)*sin(2*i+edge)
-                    ring=[((s*x*w,.139+(y-.139)*(h-.139)/.861,edge*width*(.044*w+off)),(.77 if fine else .68)+.17*edge+.08*sin(i*3)+.19*x/.016) for width,x in points]
+                    ring=[((s*x*w,.139+(y-.139)*(h-.139)/.861,edge*width*((.039 if fine else .035)*w+off)),(.77 if fine else .68)+.17*edge+.08*sin(i*3)+.19*x/.016) for width,x in points]
                     rows.append(ring if s*edge<0 else ring[::-1])
                 m.rows(col,rows,False)
     m.finish()
 for fine in [False,True]:
     m=Form('Long sheath' if fine else 'Sheath')
-    h=1.078 if fine else .91
+    h=1.029 if fine else .877
     m.loft('hide',[(.154,.025,.057),(.175,.027,.059),(.36,.024,.052),(h*.86,.022,.042),(h,.019,.019),(h+.025,.003,.003)],n=18)
     for y in [.174,.236,h-.04]:
         m.band('brass' if fine else 'suede',y,.031,.062 if y<.7 else .036,.021,n=16)
@@ -347,7 +228,7 @@ def fold(p,u,v,a,j):
     p[1]+=.012*sin(3*a)*gauss(y,.73,.11)+.004*sin(12*a+y*4)
     p[3]*=.945+.09*rib+.092*drape-.14*gauss(abs(u),.94,.13)
 m=Form("Waycoat")
-m.loft('skin',[(1.417,.141,.112),(1.541,.093,.092,-.005),(1.618,.068,.075,-.006),(1.713,.074,.071,.006)],n=28)
+# The collar surrounds the continuous neck in masks.py.
 shape=[(.747,.268,.195),(.756,.269,.191),(.83,.263,.182),(.93,.235,.164),(.992,.183,.141),
        (1.043,.164,.124),(1.08,.177,.127),(1.114,.184,.128),(1.174,.177,.122),(1.265,.193,.131),
        (1.35,.221,.142),(1.418,.236,.137),(1.467,.239,.123),(1.496,.208,.114),(1.533,.139,.103),(1.553,.086,.092)]
@@ -421,7 +302,7 @@ def pants(p,u,v,a,j):
 m.loft("wool",[(-.594,.068,.067),(-.527,.084,.085),(-.481,.088,.087),(-.461,.091,.087),(-.442,.081,.099,.011),(-.415,.088,.096,.011),(-.392,.083,.094),(-.373,.093,.099),(-.347,.081,.095),(-.316,.088,.095),(-.283,.09,.107),(-.229,.094,.101),(-.174,.102,.112),(-.108,.116,.122),(-.034,.096,.108),(.026,.081,.09)],pants,29)
 m.loft('hide',[(-.916,.089,.147,.052),(-.89,.089,.156,.06),(-.86,.091,.149,.059),(-.836,.08,.116,.032),(-.804,.073,.089,.008),(-.763,.071,.084),(-.734,.079,.081),
     (-.7,.075,.075),(-.61,.086,.091),(-.538,.099,.098),(-.498,.101,.099)],n=25)
-m.band('dark',-.918,.093,.166,.043,.06,n=24)
+m.band('dark',-.926,.093,.166,.052,.06,n=24)
 m.band('rim',-.903,.093,.165,.009,.06,n=24)
 m.oval('wax',0,-.872,.128,.088,.043,.096,n=18)
 m.band('suede',-.512,.108,.107,.049,n=24)
@@ -432,7 +313,7 @@ for j in range(3):
     pts=[]
     for i in range(23):
         a=i/22*tau
-        q=.08+.007*j
+        q=.087+.007*j
         pts.append((q*sin(a),start+.076*i/22,(q+.012)*cos(a),.011))
     m.trace('suede',pts,n=6,smooth=1,flat=.48)
 m.oval('brass',-.086,-.787,.007,.008,.014,.017,n=9)
@@ -450,6 +331,143 @@ for s in [-1,1]:
     m.trace('brass',[(s*.11,1.508,.138,.006),(s*.154,1.475,.164,.008),(s*.26,1.446,.129,.007)],n=7)
 m.finish()
 
+# Homespun shoulder wrap. A double draw across the breast, a riveted brooch
+# at the pin and ragged ends stiffened by a narrow woven selvage.
+m=Form('Madder')
+def neckband(p,u,v,a,j):
+    t=j/18
+    lift=clamp(1.0-t)
+    front=max(0,v);back=max(0,-v)
+    r=sin(a*8+t*4)+.44*sin(a*13+t*7)
+    folds=sin(21*t+2.3*u+v)+.43*sin(35*t+u*5-3*v)
+    p[0]+=u*(.004*r+.005*folds)
+    p[1]+=lift*(-.071*front-.044*back+.038*u)+.009*sin(a*3+2*t)+.0065*folds-.027*t**3
+    p[2]+=v*(.011*folds+.006*r+.015*front)
+    p[0]*=1.018
+    p[2]*=1.026
+    p[1]=1.458+(p[1]-1.458)*.949-.009*front*t*t
+    p[3]*=.88+.094*r+.183*folds+.09*v
+profile=[(1.432,.232,.156),(1.444,.248,.16),(1.464,.219,.156),(1.481,.216,.147),
+    (1.496,.196,.146),(1.512,.211,.144),(1.531,.167,.135),(1.553,.142,.133),
+    (1.579,.144,.123),(1.593,.124,.119),(1.605,.123,.114),(1.622,.108,.103),
+    (1.633,.094,.1),(1.639,.067,.077)]
+m.loft('madder',[interpol(profile,1.432+.207*j/18) for j in range(19)],neckband,74)
+for j in range(2):
+    def drawn(p,u,v,a,k):
+        p[1]-=max(0,v)*(.071+.007*j)+.054*max(0,-v)-u*(.023-.021*j)
+        p[1]+=.011*cos(3*a+j)+.005*sin(a*7)
+        p[2]+=v*.019*max(0,v)
+        p[3]*=.73+.22*v+.084*cos(13*a)
+    y=1.497+j*.043;w=.225-j*.04;d=.177-j*.029
+    m.loft('north' if j==0 else 'madder',[(y-.039,w*.58,d*.57,0,0,.48),(y-.035,w*.977,d*.976,0,0,.66),(y-.016,w,d,0,0,1.1),(y+.006,w,d,0,0,1.02),(y+.031,w*.91,d*.95,0,0,.92),(y+.036,w*.74,d*.77,0,0,.62),(y+.033,w*.48,d*.56,0,0,.44)],drawn,65)
+    m.loft('pattern' if not j else 'north',[(y-.031,w*.99,d*.999),(y-.015,w*1.017,d*1.028)],drawn,65)
+# A plain blackened ring holds a pin in the shape of the north star.
+cx,cy,cz=-.144,1.419,.144
+for i in [1,-1]:
+    m.trace('wax',[(cx+i*.045,cy+.033,.091),(cx+i*.035,cy+.031,.154),(cx+i*.007,cy-.024,.157)],.013,flat=.38)
+for k in range(2):
+    path=[]
+    for i in range(28):
+        a=tau*i/27
+        r=.034-k*.007
+        path.append((cx+r*cos(a),cy+r*sin(a),cz+.024+.004*sin(a*2),.0046-k*.0021))
+    m.trace('old' if not k else 'brass',path,n=6,smooth=1)
+m.trace('brass',[(cx+.026,cy+.043,cz+.03),(cx-.026,cy-.049,cz+.027)],.0037,smooth=1)
+m.oval('silver',cx+.02,cy+.037,cz+.03,.008,.01,.006,n=12)
+m.finish()
+m=Form('Ends')
+rng=random.Random(222)
+for layer in [0,1]:
+    def thread(u,t):
+        x=-.115-.048*sin(1.56*t)+layer*(.081+.033*t)
+        y=1.531-(.586+layer*.18)*t
+        z=-.074-.125*sin(min(1,t*4.4)*1.57)-.095*t*t-.033*layer
+        width=.076+.039*sin(t*4.15)+.018*sin(t*13.)
+        x+=u*width*.72+.017*sin(6*t+u)
+        y+=.029*u-.023*sin(5*u+layer*.45)-t**10*(.016*sin(u*15.)+.03*cos(7*u))
+        z+=.018*cos(4*u+2*t)+.017*cos(t*9.-layer)+.02*u
+        return x,y,z
+    rows=[]
+    for i in range(29):
+        t=i/28;row=[]
+        for j in range(14):
+            u=(j/13)*2-1
+            row.append((thread(u,t),.79+.18*cos(4*u+2*t)+.13*sin(6*t)+.051*cos(13.*u)))
+        rows.append(row)
+    m.rows('madder' if layer else 'north',rows,False)
+    for u in [-.93,.89]:
+        path=[(*thread(u,t/24),.0025) for t in range(25)]
+        m.trace('north' if layer else 'rim',path,n=4,smooth=1)
+    for i in range(21):
+        u=(i/20)*2-1
+        x,y,z=thread(u,.98);x2,y2,z2=thread(u,1)
+        m.trace('madder' if i%4 else 'north',[(x,y,z,.003),(x2,y2,z2,.003),
+          (x2+.008*sin(i),y2-rng.uniform(.012,.065),z2-.008,.00047)],n=4,smooth=1)
+    for t in [.783,.832]:
+        path=[]
+        for i in range(12):
+            u=(i/11)*1.8-.9;x,y,z=thread(u,t)
+            path.append((x,y,z-.003,.0022))
+        m.trace('stitch',path,n=5,smooth=2)
+m.finish()
+
+# A second layer of patched linen, edging and toggles. The folds hang loose
+# below the frame belt. The back slit is high enough for a running stride.
+m=Form('Border')
+def edging(p,u,v,a,j):
+    p[1]+=.01*sin(4*a)-.035*max(0,-v)+.011*sin(8*a+.52)
+    p[3]*=.89+.117*sin(16*a)+.048*sin(35*a)
+    p[0]+=u*.0053*sin(13*a+j*.36);p[2]+=v*.007*sin(15*a+j*.44)
+m.loft('shirt',[(.688,.275,.197),(.695,.28,.21),(.733,.273,.197),(.797,.258,.174)],edging,72)
+m.loft('cloth',[(.735,.283,.211),(.747,.283,.209),(.782,.272,.206),(.822,.263,.193),(.838,.259,.175)],edging,72)
+m.loft('pattern',[(.739,.287,.215),(.769,.284,.214)],edging,72)
+for s in [-1,1]:
+    m.trace('hemp',[(s*.026,1.36,.15,.0028),(s*.036,1.251,.144,.0045),(s*.049,1.174,.134,.003),(s*.052,1.083,.13,.002)],n=5,smooth=4)
+    for j in range(5):
+        y=1.098+j*.046;r=.15-.022*cos((y-1.11)*4.7)
+        m.trace('stitch',[(s*.022,y,r,.002),(-s*.018,y+.028,r+.006,.002)],n=4,smooth=1)
+    for j in range(9):
+        x=s*(.088+j*.012)
+        z=-.147*sqrt(max(.02,1-(x/.225)**2))
+        m.trace('bone',[(x,1.26-.26*abs(x),z,.0016),(x+.008*s,1.257-.26*abs(x),z+.003,.0019)],n=4,smooth=1)
+    path=[(.143*s,.975,-.104,.01),(.134*s,.95,-.127,.011),(.126*s,.924,-.157,.01),(.133*s,.878,-.171,.003)]
+    m.trace('suede',path,n=8,smooth=3,flat=.46)
+m.finish()
+
+# Stitched antler toggles and hide wrappings at the wrist and calf.
+m=Form('Cuff')
+m.band('shirt',-.268,.082,.084,.062,.007,0,26)
+m.band('pattern',-.238,.101,.1,.036,.007,0,26)
+m.band('wax',-.391,.071,.074,.044,.011,0,18)
+m.band('shirt',-.381,.073,.076,.023,.011,0,18)
+m.band('suede',-.565,.043,.046,.039,.061,0,18)
+m.band('wax',-.552,.051,.056,.031,.06,0,22)
+for j in range(6):
+    y=-.54+j*.024
+    fx=-.0495-j*.004
+    for s in [-1,1]:
+        a=fx+.001*s
+        m.oval('old',a,y,.057+.014*s-j*.006,.0044,.004,.004,n=7)
+        m.trace('hemp',[(a-.001,y,.057+.014*s-j*.006),(a-.0042,y+.021,.057-.014*s-j*.006)],.002,n=4,smooth=1)
+m.finish()
+m=Form('Legwrap')
+for j in range(4):
+    y=-.725+j*.061
+    q=.088+j*.006
+    def wrap(p,u,v,a,k):
+        p[1]+=.024*sin(a+.5)+.011*cos(a*3.-j*.43)
+        p[3]*=.91+.115*sin(a*6)
+    m.loft('shirt' if j%2==0 else 'suede',[(y-.046,q*.94,q*.98),(y-.038,q,q*1.034),(y+.009,q*.99,q*1.05),(y+.023,q*.97,q*1.04)],wrap,25)
+for side in [-1,1]:
+    pts=[(.088*sin(a*.33),-.78+.019*a,.073*cos(a*.33),.009) for a in range(12)]
+    m.trace('hide',[(x*side,y,z,.0082) for x,y,z,r in pts],n=7,smooth=2)
+m.band('hide',-.538,.115,.115,.037,n=26)
+m.band('hemp',-.56,.112,.112,.009,n=26)
+for i in range(6):
+    m.trace('wax',[(.052,-.883+i*.015,.172-i*.016),(-.052,-.883+i*.015,.172-i*.016)],.0046,smooth=1,n=6)
+m.finish()
+
+module('tailoring.py')
 # Blender computes the final split topology, smooth normals and indexed triangles.
 bpy.context.view_layer.update()
 dg=bpy.context.evaluated_depsgraph_get()
@@ -459,19 +477,30 @@ def packed(obj):
     mesh.calc_loop_triangles()
     ao=mesh.attributes['Pigment'].data
     ink=mesh.attributes['Palette'].data
+    atlas=mesh.attributes.get('Atlas')
+    lids=mesh.attributes.get('Lids')
     assert len(mesh.vertices)<65536
-    buffer=bytearray(struct.pack("<I",len(mesh.vertices)))
+    buffer=bytearray(struct.pack("<I",len(mesh.vertices)|(0x80000000 if atlas else 0)))
     for i,vert in enumerate(mesh.vertices):
         x,y,z=vert.co;nx,ny,nz=vert.normal
         buffer+=struct.pack("<hhhbbbBB",round(10000*x),round(10000*z),-round(10000*y),
           round(nx*127),round(nz*127),-round(ny*127),ink[i].value, min(255,max(0,round(ao[i].value*145))))
+        if atlas:
+            u,v,_=atlas.data[i].vector
+            dy,dz,_=lids.data[i].vector
+            buffer+=struct.pack("<HHbb",round(65535*clamp(u)),round(65535*clamp(v)),round(10000*dy),round(10000*dz))
     for tri in mesh.loop_triangles:buffer+=struct.pack("<HHH",*tri.vertices)
     evaluated.to_mesh_clear()
     return base64.b64encode(buffer).decode('ascii')
 data={k:packed(obj) for k,obj in parts.items()}
-output=ROOT/'game'/'atelier-data.js'
+import sys
+preview='--stage' in sys.argv
+stage=ROOT/'artifacts'/'dawn'/'weave'
+if preview:stage.mkdir(exist_ok=True,parents=True)
+output=(stage if preview else ROOT/'game')/'atelier-data.js'
 with output.open('w',encoding='utf-8',newline='\n') as f:
     f.write("// Generated by Blender from assets/actors.py. Do not edit by hand.\n")
+    f.write("export const plates="+json.dumps({k:obj['Source'] for k,obj in parts.items() if 'Source' in obj})+";\n")
     f.write("export const swatches="+json.dumps(palette)+";\nexport const meshes={\n")
     for k,v in data.items():
         f.write(json.dumps(k)+":\n")
@@ -493,15 +522,17 @@ def place(name,at=(0,0,0),parent=None,angle=(0,0,0),scale=(1,1,1)):
     return ob
 body=place('Root')
 torso=place('Spine',parent=body)
-head=place('Angular',(0,1.743,.021),torso)
-for n in ('Ears','Windswept','Salt beard'):place(n,parent=head)
-for n in ('Waycoat','Harness'):
+head=place('Angular',(0,1.708,.042),torso,scale=(1.065,)*3)
+for n in ('Undercoat','Windswept'):place(n,parent=head)
+for n in ('Waycoat','Harness','Border','Madder','Ends'):
     if n in parts:place(n,parent=torso)
 for side in [-1,1]:
     flip=(1,1,1) if side==-1 else (-1,1,1)
-    if 'Sleeve' in parts:place('Sleeve',(.224*side,1.429,0),torso,(-.071,0,.112*side),flip)
-    if 'Boots' in parts:place('Boots',(.114*side,.945,0),body,(-.01,side*.09,side*.077),flip)
-    palm=place('Grasp' if side<0 else 'Rest',(.304*side,.88,.097),torso,(.265 if side<0 else -.14,0,.12*side),flip)
+    if 'Sleeve' in parts:place('Sleeve',(.19*side,1.437,0),torso,(-.071,0,.112*side),flip)
+    place('Cuff',(.19*side,1.437,0),torso,(-.071,0,.112*side),flip)
+    place('Legwrap',(.104*side,.945,0),body,(-.01,side*.09,side*.077),flip)
+    if 'Boots' in parts:place('Boots',(.104*side,.945,0),body,(-.01,side*.09,side*.077),flip)
+    palm=place('Grasp' if side<0 else 'Rest',(.274*side,.887,.097),torso,(.265 if side<0 else -.14,0,.12*side),flip)
     if side<0:place('Wayfarer',(.019,-.082,.017),palm,(pi/2,0,0))
 for i,k in enumerate(['Ward','Yew','Quiver','Reed']):
     place(k,(1.19+i*.353,.79 if k!='Quiver' else .39,0),body,(0,.42,0) if k!='Reed' else (-pi*.5,0,0))
@@ -509,9 +540,25 @@ sc.world=bpy.data.worlds.new("Charcoal")
 sc.world.color=(.033,.046,.069)
 for area in bpy.context.screen.areas if bpy.context.screen else []:
     if area.type=='VIEW_3D':
-        sp=area.spaces.active;sp.overlay.show_overlays=False;sp.shading.color_type='MATERIAL';sp.shading.show_cavity=True
+        sp=area.spaces.active;sp.overlay.show_overlays=False;sp.shading.color_type='TEXTURE';sp.shading.show_cavity=True
         sp.region_3d.view_distance=3.12;sp.region_3d.view_location=(.37,0,1)
         sp.region_3d.view_rotation=Euler((1.474,0,-.36),'XYZ').to_quaternion()
 bpy.context.preferences.filepaths.save_version=0
 bpy.context.preferences.filepaths.file_preview_type='NONE'
-bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'assets'/'Polaris.blend'),compress=True)
+# Store only project-relative texture names in the distributed workbench.
+# Clear Blender's fixed-size path buffers before replacing a longer path.
+for image in bpy.data.images:
+    if image.name not in {'ren.png','saga.png','silk.png'}:continue
+    short='//../game/paint/'+image.name
+    image.filepath_raw=' '*max(260,len(image.filepath.encode('utf-8')))
+    image.filepath_raw=short
+    for packed_file in image.packed_files:
+        packed_file.filepath=' '*max(260,len(packed_file.filepath.encode('utf-8')))
+        packed_file.filepath=short
+for screen in bpy.data.screens:
+    for area in screen.areas:
+        for panel in area.spaces:
+            if panel.type=='FILE_BROWSER' and panel.params:
+                panel.params.directory=b' '*max(260,len(panel.params.directory))
+                panel.params.directory=b'//'
+bpy.ops.wm.save_as_mainfile(filepath=str((stage if preview else ROOT/'assets')/'Polaris.blend'),compress=True,relative_remap=False)

@@ -1,3 +1,4 @@
+import {join} from './joinery.js';
 import {flame} from './flame.js';
 import {T,tau,node,box,ball,cyl,bar,face,bake,iron,brass,edge,hide,steel} from './art.js';
 import {height,barrier,clamp} from './world.js';
@@ -30,7 +31,7 @@ function pier(scene,items){
     const coil=new T.Mesh(new T.TorusGeometry(.24+i*.024,.022,5,16),new T.MeshStandardMaterial({color:cord}));
     coil.rotation.x=1.57;coil.position.set(-1.03,.024+.023*i,-.77);coil.userData.single=true;deck.add(coil);
   }
-  bake(deck);
+  join(deck);
   const win=items.winch,base=node(win),spool=node(win,0,.808,0);
   for(const side of [-1,1]){
     const x=side*.314;
@@ -49,7 +50,7 @@ function pier(scene,items){
     if(i===2)bar(spool,brass,point(i,.41),[-.74,.41,0],.048);
   }
   barrier(windlass.x,windlass.z,.32,true);
-  bake(base);bake(spool);
+  join(base);join(spool);
   const frame=node(items.watchbell),bell=node(items.watchbell,0,2.1,0);
   for(const side of [-1,1]){
     const x=.61*side;
@@ -69,7 +70,7 @@ function pier(scene,items){
   ball(bell,iron,0,-.871,0,.088);
   bar(bell,cord,[0,-.86,0],[0,-1.56,.053],.021);
   ball(bell,pine,0,-1.56,.053,.069,.11,.069);
-  bake(frame);bake(bell);
+  join(frame);join(bell);
   const tag=items.tag;
   cyl(tag,brass,0,.063,0,.138,.139,.058,9);box(tag,teal,0,.097,0,.036,.012,.2);
   box(tag,teal,0,.099,0,.139,.012,.037);bake(tag);
@@ -127,7 +128,7 @@ function hull(scene){
   }
   bar(timber,oak,[1.82,1.355,-.4],[3.57,-.143,.578],.063);
   bar(timber,pine,[3.058,.292,.286],[3.773,-.301,.704],.121,.181);
-  bake(timber);
+  join(timber);
   return boat;
 }
 function infirmary(scene){
@@ -162,7 +163,7 @@ function infirmary(scene){
   const sign=node(stall,0,2.419,1.154);
   cyl(sign,teal,0,0,0,.245,.245,.042,8).rotation.x=1.57;
   for(let i=0;i<4;i++)box(sign,edge,0,0,.034,.048,.409,.026).rotation.z=i*.7854;
-  bake(stall);return stall;
+  join(stall);return stall;
 }
 function glowMap(){
   const pixels=new Uint8Array(64*64*4);

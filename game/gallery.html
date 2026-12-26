@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'">
+  <title>Мастерская Поляриса</title>
+  <link rel="stylesheet" href="gallery.css">
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="icon-north" viewBox="0 0 64 64">
+    <g fill="none" stroke="currentColor" stroke-width="1"><circle cx="32" cy="32" r="20"/><circle cx="32" cy="32" r="22.8"/>
+    <path d="M12 12 32 25 52 12 39 32 52 52 32 39 12 52 25 32Z"/></g>
+    <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M32 0 37 26 61 32 37 38 32 64 27 38 3 32 27 26ZM32 15 35 29 47 32 35 35 32 49 29 35 17 32 29 29Z"/>
+    <path d="M32 27 36 32 32 37 28 32Z" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="icon-find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="icon-pin" viewBox="0 0 24 24"><path d="m12 2 3 6 7 1-5 5 1 7-6-3.5L6 21l1-7-5-5 7-1Z"/></symbol>
+  <symbol id="icon-camera" viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V7q0-1 1-1Z"/><circle cx="12" cy="13" r="4.25"/></symbol>
+  <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M2 19V5h7l3 3h9v3M2 19l3-8h18l-3 8Z"/></symbol>
+  <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></symbol>
+  <symbol id="icon-minus" viewBox="0 0 24 24"><path d="M3 12h18"/></symbol>
+  <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M4 10a8.6 8.6 0 1 1 1 7M4 4v6h6"/></symbol>
+  <symbol id="icon-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="icon-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="icon-close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+  <symbol id="icon-orbit" viewBox="0 0 24 24"><path d="M12 17c-6 0-10-2-10-5s4-5 10-5 10 2 10 5q0 3-5 4M9 14l3 3-3 3M12 4v8"/></symbol>
+  <symbol id="icon-play" viewBox="0 0 24 24"><path d="M6 3.5 20 12 6 20.5Z" fill="currentColor"/></symbol>
+  <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M6 4h3v16H6zm9 0h3v16h-3z" fill="currentColor"/></symbol>
+  <symbol id="icon-fullscreen" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+  <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></symbol>
+  <symbol id="icon-note" viewBox="0 0 24 24"><path d="M18 12v8H4V4h9m8-1 1 2-10 10-4 1 1-4L19 2Z"/></symbol>
+</defs></svg>
+<header>
+  <div class="brand"><svg><use href="#icon-north"/></svg><div>ПОЛЯРИС<small>КОНЕЦ ВРЕМЁН</small></div></div>
+  <h1>Мастерская</h1><span id="amount"></span>
+  <div class="push"></div>
+  <button id="pins" title="Показать избранное" aria-pressed="false"><svg><use href="#icon-pin"/></svg><span>Избранное</span></button>
+  <button id="journal" title="Кадры и заметки"><svg><use href="#icon-note"/></svg><span>Заметки</span><i hidden id="noteCount"></i></button>
+  <button id="collapse" title="Скрыть панели · F" aria-label="Скрыть панели"><svg><use href="#icon-fullscreen"/></svg></button>
+</header>
+<nav id="groups" aria-label="Категории"></nav>
+<main>
+  <aside id="catalog">
+    <label class="search"><svg><use href="#icon-find"/></svg><input id="filter" type="search" placeholder="Поиск по библиотеке" maxlength="64" autocomplete="off"></label>
+    <div id="rows"></div>
+    <div id="pager"><button id="prior" title="Предыдущая модель"><svg><use href="#icon-prev"/></svg></button><span id="page"></span><button id="after" title="Следующая модель"><svg><use href="#icon-next"/></svg></button></div>
+  </aside>
+  <section id="stage">
+    <div id="display">
+      <canvas id="subject" aria-label="Модель"></canvas>
+      <canvas id="paper" hidden aria-label="Текстура"></canvas>
+      <div id="viewTools">
+        <button id="auto" title="Вращение по кругу" aria-label="Автоповорот" aria-pressed="false"><svg><use href="#icon-orbit"/></svg></button>
+        <button id="less" title="Отдалить" aria-label="Отдалить"><svg><use href="#icon-minus"/></svg></button>
+        <button id="more" title="Приблизить" aria-label="Приблизить"><svg><use href="#icon-plus"/></svg></button>
+        <button id="reset" title="Исходный ракурс · Home" aria-label="Сброс"><svg><use href="#icon-reset"/></svg></button>
+      </div>
+      <button id="uncollapse" title="Показать панели · F" aria-label="Показать панели"><svg><use href="#icon-fullscreen"/></svg></button>
+      <div class="position"><span id="angle"></span><span id="scale"></span></div>
+      <div id="error" hidden></div>
+    </div>
+    <div id="playback">
+      <button id="play" title="Пуск или пауза · Пробел" aria-label="Пуск или пауза"><svg><use href="#icon-pause"/></svg></button>
+      <button id="backward" title="Кадр назад · ←" aria-label="Кадр назад"><svg><use href="#icon-prev"/></svg></button>
+      <input id="time" type="range" min="0" max="1000" step="1" value="0" aria-label="Позиция в анимации">
+      <button id="forward" title="Кадр вперёд · →" aria-label="Кадр вперёд"><svg><use href="#icon-next"/></svg></button>
+      <output id="seconds"></output>
+      <select id="rate" title="Скорость воспроизведения" aria-label="Скорость"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
+    </div>
+  </section>
+  <aside id="study">
+    <div class="settings">
+      <div class="kicker" id="type"></div>
+      <div class="heading"><h2 id="name"></h2><button id="star" title="В избранное" aria-label="В избранное" aria-pressed="false"><svg><use href="#icon-pin"/></svg></button></div>
+      <div id="details"></div>
+      <div class="divider"></div>
+      <div id="framing"><h3>Ракурс</h3><div id="modes" class="choices"></div></div>
+      <div id="lighting"><h3>Освещение</h3><div id="lights" class="lights"></div></div>
+      <div id="poses"><h3>Движение</h3><div id="clips" class="choices"></div></div>
+      <div id="images" hidden><h3>Фон</h3><div id="background" class="choices"></div><h3>Масштаб</h3><div class="choices"><button id="fit">Вписать</button><button id="pixel">1 к 1</button></div></div>
+    </div>
+    <div class="save">
+      <button id="capture"><svg><use href="#icon-camera"/></svg>Снять кадр</button>
+      <small id="measure"></small>
+    </div>
+  </aside>
+</main>
+<footer><span id="rotateHint">ЛКМ · вращать</span><span>ПКМ · сдвиг</span><span>Колесо · масштаб</span><div class="push"></div><span>F · убрать панели</span><span>F11 · весь экран</span></footer>
+<dialog id="save"><form>
+  <div class="heading"><h2 id="recordTitle">Сохранить кадр</h2><button type="button" class="close" aria-label="Отмена"><svg><use href="#icon-close"/></svg></button></div>
+  <div class="split"><div><img id="photo" alt="Выбранный кадр"></div><div><h3 id="record"></h3>
+    <label for="memo">Заметка к кадру</label><textarea id="memo" rows="6" placeholder="Что стоит изменить?" maxlength="1800"></textarea>
+    <small id="where"></small></div></div>
+  <div class="actions"><button type="button" class="close">Отмена</button><button id="saveFrame" class="accent">Сохранить</button></div>
+</form></dialog>
+<dialog id="notes">
+  <div class="heading"><h2>Кадры и заметки</h2><button class="close" aria-label="Закрыть"><svg><use href="#icon-close"/></svg></button></div>
+  <div id="entries"></div>
+  <div class="actions"><button id="browse"><svg><use href="#icon-folder"/></svg>Открыть папку</button><button class="close">Закрыть</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="gallery.js"></script>
+</body></html>

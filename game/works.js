@@ -1,3 +1,4 @@
+import {join} from './joinery.js';
 import {T,node,cyl,box,bar,bake,ball,brass,tau} from './art.js';
 import {barrier,height} from './world.js';
 
@@ -54,9 +55,9 @@ export function works(scene){
   box(top,trunk,0,5,0,3.64,.3,3.66);
   cyl(top,brass,0,8.74,0,.056,.067,2.08);
   box(top,0xbf3929,.733,9.28,0,1.47,.74,.07);
-  for(const m of [roof,frame,ash,supply,saw,posts,top,base])bake(m);
+  for(const m of [roof,frame,ash,supply,saw,posts,top,base])join(m);
   const candles=[];
-  for(const [x,z,y] of [[-8.8,11.87,.83],[34,-5,2.18],[-5.3,-4.57,6.1],[-2.7,21,2.28],[2,-7,2.23],[13,7,2.3],[-13,7,2.3]]){
+  for(const [x,z,y] of [[-8.8,11.87,.83],[34,-5,2.18],[-5.3,-4.57,6.1]]){
     const glow=new T.PointLight(0xff9d46,0,8.7);
     glow.position.set(x,height(x,z)+y,z);scene.add(glow);candles.push(glow);
   }

@@ -97,5 +97,7 @@ export function animation(rig){
         body.position.y-=.17*amount;torso.rotation.z=.23*amount;l.rotation.z=-.55*amount;r.joint.rotation.x+=.84*amount;
       }
     }
+    rig.blink?.(t,run);
+    rig.drape?.(t,run,torso.rotation.y,phi,m?.kind==='roll'?Math.sin(m.t/m.duration*Math.PI):0);
   };
 }

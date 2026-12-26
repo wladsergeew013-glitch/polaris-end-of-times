@@ -23,12 +23,6 @@ Microsoft.Web.WebView2 1.0.2903.40
   licenses/DOTNET-LICENSE.TXT, licenses/DOTNET-THIRD-PARTY-NOTICES.TXT
   и licenses/WindowsDesktop-LICENSE.txt.
 
-nanoCAD 26 x64
-  Плагин LastBell.NanoCAD.dll использует установленную платформу nanoCAD.
-  Библиотеки hostmgd.dll и hostdbmgd.dll берутся из каталога платформы
-  при сборке и не входят в комплект игры. Для самостоятельного запуска
-  LastBell.exe установка nanoCAD не требуется.
-
 Литературный источник
   Говард Филлипс Лавкрафт, «Полярис» (Polaris).
   Мотив сна на посту вдохновил авторов игры. Тексты рассказа и его
@@ -36,3 +30,10 @@ nanoCAD 26 x64
 
 Для озвучивания используются голоса, установленные в Windows.
 Голосовые пакеты в архив не входят.
+
+Blender Studio — Human Base Meshes 1.4.1 (CC0)
+  https://www.blender.org/download/demo-files/#assets
+  Измерения пропорций и сетки головы и шеи использованы для моделей
+  персонажей. Обработка и подгонка выполняются в assets/measure.py,
+  assets/masks.py и assets/tailoring.py.
+  https://creativecommons.org/publicdomain/zero/1.0/

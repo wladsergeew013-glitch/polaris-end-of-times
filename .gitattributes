@@ -5,5 +5,7 @@
 *.blend binary
 game/atelier-data.js -diff linguist-generated=true
 *.mp4 binary
+*.mp3 binary
+*.bin binary
 game/vendor/* -text -whitespace
 licenses/* -text -whitespace

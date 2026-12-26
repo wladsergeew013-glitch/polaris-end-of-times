@@ -88,7 +88,9 @@ export function residentMotion(id,model){
     if(task==='smith'){
       const h=lift(id,time);
       lean=.101-.107*h;down=.26-.055*h;
-      arm(a,-.52-.58*h,0,-.71-.78*h,k);
+      // Bring the narrower shoulder out over the left side of the anvil.
+      arm(a,-.39-.71*h,-.18,-.812-.678*h,k);
+      model.body.position.y-=.029*(1-h)*k;
       arm(b,.046,.128,-.36,k);
       pitch=1.53-1.08*h;
       torso.rotation.y*=1-k;

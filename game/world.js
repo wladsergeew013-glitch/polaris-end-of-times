@@ -38,14 +38,19 @@ export const regions=[
   ['Старая звонница',0,-39],['Ледяной венец',101,-196],['Лесопилка',-78,32]
 ];
 export const region=s=>s.x<-101&&s.z>91?'Старый тракт':regions.reduce((a,b)=>Math.hypot(s.x-b[1],s.z-b[2])<Math.hypot(s.x-a[1],s.z-a[2])?b:a)[0];
+const stretches=road.flatMap(line=>line.slice(1).map(([x,z],i)=>{
+  const [a,b]=line[i],u=x-a,v=z-b;
+  return {a,b,u,v,inv:1/(u*u+v*v)};
+}));
 export function pathDistance(x,z){
-  let d=99;
-  for(let path of road)for(let k=1;k<path.length;k++){
-    const [a,b]=path[k-1], [c,f]=path[k],u=c-a,v=f-b;
-    const t=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v),0,1);
-    d=Math.min(d,Math.hypot(x-a-u*t,z-b-v*t));
+  let d=99*99;
+  for(let i=0;i<stretches.length;i++){
+    const {a,b,u,v,inv}=stretches[i];
+    const px=x-a,pz=z-b,t=clamp((px*u+pz*v)*inv,0,1);
+    const dx=px-u*t,dz=pz-v*t;
+    d=Math.min(d,dx*dx+dz*dz);
   }
-  return d;
+  return Math.sqrt(d);
 }
 export function riverZ(x){
   const k=clamp((Math.abs(x)-38)/34,0,1)*clamp(Math.abs(x-(x<0?-136:129))/30,0,1);
@@ -62,14 +67,21 @@ export function ground(x,z){
   const outer=clamp((Math.max(Math.abs(x),Math.abs(z))-37)/28,0,1);
   const ridge=4.8+3*Math.sin(x*.066)*Math.cos(z*.051)+2.5*Math.sin(z*.09+x*.024)
        +clamp((-z-90)*.18,0,18)+clamp((Math.abs(x)-165)*.46,0,19)+clamp((z-122)*.47,0,18);
-  return (base+hill*(1-outer)+ridge*outer)*clamp((river-4)/18,0,1)**(.1+.74*clamp((Math.abs(x)-18)/12,0,1))-1.6*clamp((4-river)/1.8,0,1);
+  // The old road crosses a glacial shelf above the river. Keep the
+  // gate, ferry, shallows and the three playable bridge approaches level.
+  const a=clamp((-x-79)/76,0,1),b=clamp((z-61)/66,0,1);
+  const shelf=(23*a*b+2.1*a*b*Math.sin((x+z)*.12))*(1-.09*clamp((-148-x)*.13,0,1));
+  const rim=clamp((Math.max(Math.abs(x),Math.abs(z+36))-176)/55,0,1);
+  const spine=3.6*Math.sin(x*.071+Math.sin(z*.088))*Math.cos(z*.051+x*.009);
+  const crag=clamp((-z-67)/75,0,1);
+  return (base+hill*(1-outer)+(ridge+crag*(6+spine)+rim*(18+3*spine)+shelf)*outer)*clamp((river-4)/18,0,1)**(.1+.74*clamp((Math.abs(x)-18)/12,0,1))-1.6*clamp((4-river)/1.8,0,1);
 }
 export function height(x,z){
   if(dock(x,z))return .134;
   if(bridges.some(b=>Math.abs(x-b)<2.5)&&Math.abs(z+11)<5)return .12+.35*Math.cos((z+11)*Math.PI/10);
   // Match the exact diagonal and spacing used for the rendered ground.
   // Especially on steep north slopes, the coarse mesh differs from the noise function.
-  const dx=x>=-50&&x<50?.5:2,dz=z>=-50&&z<50?.5:2;
+  const dx=x>=-50&&x<50?.5:1,dz=z>=-50&&z<50?.5:1;
   const u=Math.floor(x/dx)*dx,v=Math.floor(z/dz)*dz,i=(x-u)/dx,j=(z-v)/dz;
   return (1-Math.max(i,j))*ground(u,v)+Math.min(i,j)*ground(u+dx,v+dz)+
     (i>j?(i-j)*ground(u+dx,v):(j-i)*ground(u,v+dz));
@@ -200,7 +212,7 @@ export function createGame(hero,id){
     [81,16],[83,29],[144,29],[156,31],[150,40],[-87,-37],[-127,72],[-134,80],[-138,-73],[-157,-79],
     [-113,-131],[-122,-129],[150,-98],[148,-96],[144,-106],[66,-56],[45,-50],[92,93],[85,106],[-51,91],[-11,83],
     [103,-192],[88,-194],[-10,-128],[-19,-153],[-26,-183],[21,-173],[2,-178],[0,-195]];
-  const s={version:1,campaign:4,ferry:freshFerry(),contacts:{},residents:{},xp:0,pelts:0,wood:0,stone:0,leather:0,scrap:0,silk:0,quick:Array(8).fill(null),lessons:0,permanent:null,sortie:null,mind:0,nextWhisper:40,dream:null,town:newTown(),id,hero,seconds:0,clock:9.5,x:0,z:24,yaw:0,pitch:.22,zoom:5.2,hp:100,energy:100,party:{},trail:[],
+  const s={version:1,campaign:4,ferry:freshFerry(),contacts:{},residents:{},xp:0,pelts:0,wood:0,stone:0,leather:0,scrap:0,silk:0,quick:Array(8).fill(null),lessons:0,permanent:null,sortie:null,mind:0,nextWhisper:40,dream:null,town:newTown(),id,hero,seconds:0,clock:9.5,x:0,z:24,yaw:0,pitch:.156,zoom:4.15,hp:100,energy:100,party:{},trail:[],
     mode:'blade',lock:-1,guardTime:0,charge:0,riposte:0,combo:0,lastHit:-5,arrows:[],
     coins:2,herb:0,ore:0,potion:1,trust:0,flags:{},taken:{},skills:Object.fromEntries(Object.keys(skillNames).map(k=>[k,0])),
     foes:mobs.map(([x,z],i)=>{

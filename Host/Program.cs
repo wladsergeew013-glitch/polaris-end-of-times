@@ -16,26 +16,25 @@ internal static class Program
             Saves.Test(Path.Combine(Path.GetTempPath(),"BellTest-"+Guid.NewGuid().ToString("N")));
             return;
         }
-        if(args.SequenceEqual(["--cad-check"])){CadLaunch.Start(true);return;}
-        bool test=args.SequenceEqual(["--smoke"])||args.SequenceEqual(["--smoke-poses"])||
+        bool studio=args.SequenceEqual(["--smoke-gallery"])||args.SequenceEqual(["--gallery"])||
+            string.Equals(Path.GetFileNameWithoutExtension(Environment.ProcessPath),"Мастерская",StringComparison.OrdinalIgnoreCase);
+        bool test=args.SequenceEqual(["--smoke-gallery"])||args.SequenceEqual(["--smoke"])||args.SequenceEqual(["--smoke-poses"])||
             args.SequenceEqual(["--smoke-exit"])||args.SequenceEqual(["--smoke-discard"]);
-        using var mutex=new Mutex(true,test?"Local\\LastBell.Smoke":"Local\\LastBell.Preview4",out bool fresh);
+        using var mutex=new Mutex(true,"Local\\LastBell."+(studio?(test?"StudioTest":"Workshop"):(test?"Smoke":"Preview4")),out bool fresh);
         ApplicationConfiguration.Initialize();
-        if(!fresh){ MessageBox.Show("Игра уже запущена. Переключитесь в её окно через Alt+Tab.","Полярис. Конец времён");return; }
-        if(args.SequenceEqual(["--cad"])){
-            try{CadLaunch.Start();}
-            catch(Exception e){MessageBox.Show(e.Message,"Полярис. Конец времён • nanoCAD");}
-            return;
-        }
+        if(!fresh){ MessageBox.Show(studio?"Мастерская уже запущена. Переключитесь в её окно через Alt+Tab.":"Игра уже запущена. Переключитесь в её окно через Alt+Tab.","Полярис. Конец времён");return; }
         string data=test ? Path.Combine(Environment.CurrentDirectory,"playtest4") :
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LastBell","Preview4");
-        Application.Run(new GameWindow(data,test));
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LastBell",studio?"Workshop":"Preview4");
+        if(test&&studio)data=Path.Combine(data,"Workshop");
+        Application.Run(new GameWindow(data,test,studio));
     }
 }
 
 internal sealed class GameWindow : Form
 {
-    const string Url="https://polaris-preview4.local/index.html";
+    readonly bool studio;
+    readonly string Url;
+    readonly Gallery gallery;
     readonly WebView2 web=new(){Dock=DockStyle.Fill};
     readonly Saves saves;
     readonly Speech speech=new();
@@ -45,11 +44,13 @@ internal sealed class GameWindow : Form
     bool fullscreen,closing,ready;
     FormWindowState previous;
     Rectangle windowed;
-    public GameWindow(string data,bool test)
+    public GameWindow(string data,bool test,bool studio)
     {
-        this.data=data;this.test=test;
+        this.data=data;this.test=test;this.studio=studio;
+        Url="https://polaris-desktop.local/"+(studio?"gallery.html":"index.html");
+        gallery=new Gallery(Path.Combine(data,"Frames"));
         saves=new Saves(Path.Combine(data,"Saves"));
-        Text="Полярис. Конец времён  •  Акт I. Тайна колокола";
+        Text=studio?"Мастерская  •  Полярис. Конец времён":"Полярис. Конец времён  •  Акт I. Тайна колокола";
         string icon=Path.Combine(AppContext.BaseDirectory,"LastBell.ico");
         if(File.Exists(icon))Icon=new Icon(icon);
         StartPosition=FormStartPosition.CenterScreen;
@@ -61,7 +62,7 @@ internal sealed class GameWindow : Form
         FormClosed+=(_,_)=>speech.Dispose();
         Shown+=Open;
         FormClosing+=(_,e)=>{
-            if (!ready || closing || e.CloseReason!=CloseReason.UserClosing) return;
+            if (studio || !ready || closing || e.CloseReason!=CloseReason.UserClosing) return;
             e.Cancel=true;
             _=RequestClose();
         };
@@ -90,7 +91,7 @@ internal sealed class GameWindow : Form
         try
         {
             var game=Path.Combine(AppContext.BaseDirectory,"game");
-            if (!File.Exists(Path.Combine(game,"index.html"))) throw new FileNotFoundException("Рядом с LastBell.exe нужна папка game.");
+            if (!File.Exists(Path.Combine(game,studio?"gallery.html":"index.html"))) throw new FileNotFoundException("Рядом с программой нужна папка game.");
             var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(data,"WebView"));
             await web.EnsureCoreWebView2Async(env);
             var view=web.CoreWebView2;
@@ -99,20 +100,64 @@ internal sealed class GameWindow : Form
             view.Settings.AreDefaultContextMenusEnabled=false;
             view.Settings.IsZoomControlEnabled=false;
             view.Settings.IsStatusBarEnabled=false;
-            view.SetVirtualHostNameToFolderMapping("polaris-preview4.local",game,CoreWebView2HostResourceAccessKind.DenyCors);
+            view.SetVirtualHostNameToFolderMapping("polaris-desktop.local",game,CoreWebView2HostResourceAccessKind.DenyCors);
             view.NavigationStarting+=(_,a)=>a.Cancel=a.Uri!=Url;
             view.NewWindowRequested+=(_,a)=>a.Handled=true;
             view.WebMessageReceived+=Message;
             view.Navigate(Url);
             web.Focus();
-            if(test) await Smoke();
+            if(test&&studio)await SmokeGallery();
+            else if(test)await Smoke();
         }
         catch(Exception ex)
         {
             if(test) {Directory.CreateDirectory(data);File.WriteAllText(Path.Combine(data,"error.txt"),ex.ToString());Environment.ExitCode=1;}
-            else MessageBox.Show("Не удалось открыть игру. Проверьте установку Microsoft Edge WebView2.\n"+ex.Message,Text);
+            else MessageBox.Show("Не удалось открыть окно. Проверьте установку Microsoft Edge WebView2.\n"+ex.Message,Text);
             closing=true; Close();
         }
+    }
+    async Task SmokeGallery()
+    {
+        async Task Until(string js)
+        {
+            for(int i=0;i<100;i++){
+                if(await web.ExecuteScriptAsync(js)=="true")return;
+                await Task.Delay(150);
+            }
+            throw new Exception(js+" "+await web.ExecuteScriptAsync("document.body.innerText.slice(0,480)"));
+        }
+        async Task Shot(string name)
+        {
+            await Task.Delay(460);
+            using var file=File.Create(Path.Combine(data,name+".png"));
+            await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+        }
+        for(int i=0;i<160&&!ready;i++)await Task.Delay(150);
+        if(!ready)throw new Exception("No studio handshake: "+await web.ExecuteScriptAsync("document.body.innerText.slice(0,480)"));
+        await web.ExecuteScriptAsync("document.querySelector('#groups [data-key=hero]').click();document.querySelector('#rows [data-key=ren]').click()");
+        await Until("!document.getElementById('capture').disabled");
+        await Task.Delay(970);
+        await Shot("gallery");
+        await web.ExecuteScriptAsync("document.querySelector('#modes [data-key=face]').click();document.querySelector('#lights [data-key=day]').click()");
+        await Task.Delay(440);
+        await web.ExecuteScriptAsync("document.getElementById('capture').click();document.getElementById('memo').value='Проверка позы и освещения';");
+        await Until("document.getElementById('save').open");
+        await Shot("review");
+        await web.ExecuteScriptAsync("document.getElementById('saveFrame').click()");
+        await Until("!document.getElementById('save').open");
+        var newest=gallery.Notes().First();
+        if(newest.GetProperty("memo").GetString()!="Проверка позы и освещения"||newest.GetProperty("info").GetProperty("light").GetString()!="day"||
+           newest.GetProperty("info").GetProperty("view").GetProperty("mode").GetString()!="face")throw new Exception("Wrong note");
+        using var img=System.Drawing.Image.FromFile(Path.Combine(gallery.Folder,newest.GetProperty("file").GetString()!));
+        if(img.Width<320||img.Height<200)throw new Exception("Frame too small");
+        await web.ExecuteScriptAsync("document.querySelector('#groups [data-key=maps]').click();document.querySelector('#rows [data-key=map-foliage-4]').click()");
+        await Until("!document.getElementById('capture').disabled");
+        await Shot("atlas");
+        await web.ExecuteScriptAsync("document.getElementById('journal').click();document.querySelector('#entries button').click()");
+        await Until("document.querySelector('#modes [data-key=face]').classList.contains('active')&&!document.getElementById('capture').disabled");
+        await Shot("restored");
+        File.WriteAllText(Path.Combine(data,"ok.txt"),$"Gallery, atlas, note and pose restored, {img.Width} x {img.Height}");
+        closing=true;Close();
     }
     async Task Smoke()
     {
@@ -424,8 +469,22 @@ internal sealed class GameWindow : Form
         try
         {
             var msg=JsonSerializer.Deserialize<JsonElement>(args.WebMessageAsJson);
-            switch(msg.GetProperty("cmd").GetString())
+            var command=msg.GetProperty("cmd").GetString();
+            if(studio){
+                switch(command){
+                    case "studio-ready":ready=true;Reply(new {cmd="studio-path",path=gallery.Folder,frames=gallery.Notes()});break;
+                    case "studio-save":Reply(new {cmd="studio-saved",record=gallery.Save(msg)});break;
+                    case "studio-folder" when !test:
+                        Directory.CreateDirectory(gallery.Folder);
+                        Process.Start(new ProcessStartInfo(gallery.Folder){UseShellExecute=true});break;
+                    case "fullscreen":Toggle();break;
+                }
+                return;
+            }
+            switch(command)
             {
+                case "gallery" when !test:
+                    Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--gallery"){UseShellExecute=false,WorkingDirectory=AppContext.BaseDirectory});break;
                 case "list":ready=true; Reply(new {cmd="list",entries=saves.List(),folder=saves.Folder,preview=false,manualOnly=!test||exitTest}); break;
                 case "voice":
                     if(!test){

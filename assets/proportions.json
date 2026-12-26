@@ -1,0 +1,30 @@
+{
+  "source": "Blender Studio, Human Base Meshes 1.4.1, Body Male/Female - Realistic, Dan Ulrich (CC0)",
+  "units": "m",
+  "male": {
+    "height": 1.69003,
+    "eyes": 1.57931,
+    "ipd": 0.06575,
+    "shoulderTop": 1.40021,
+    "neckWidth": 0.12226,
+    "hipSpan": 0.37344,
+    "armSpanAtRest": 0.60753,
+    "crown": 0.11072,
+    "fingerLevel": 0.71756,
+    "chin": 0.11928,
+    "heads": 7.34809
+  },
+  "female": {
+    "height": 1.63937,
+    "eyes": 1.53246,
+    "ipd": 0.06574,
+    "shoulderTop": 1.36325,
+    "neckWidth": 0.10569,
+    "hipSpan": 0.36332,
+    "armSpanAtRest": 0.49853,
+    "crown": 0.10692,
+    "fingerLevel": 0.69524,
+    "chin": 0.1149,
+    "heads": 7.39075
+  }
+}

@@ -1,8 +1,10 @@
+import {resident,adversary} from './casting.js';
+import {heavens,setDay} from './sky.js';
+import {lens} from './film.js';
 import {inside} from './interior.js';
-import {traces,spinner} from './traces.js';
+import {traces} from './traces.js';
 import {T,node,cyl,ball,bake,dispose,beast,rand,tau,cloths} from './art.js';
 import {residentMotion} from './crafts.js';
-import {animal} from './fauna.js';
 import {person} from './figures.js';
 import {height,water,blocked,clamp,people,npcAt,visibleNPC,active,visibleObject,objects,dist,goal,target} from './world.js';
 import {arden} from './arden.js';
@@ -14,34 +16,14 @@ export function view(canvas){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   let framing=0;
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.056,169);
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.07,712);
   const sun=new T.DirectionalLight(0xffe7b6,2.52),skyLight=new T.HemisphereLight(0xfff6eb,0xb6b1db,1.73);
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
   Object.assign(sun.shadow.camera,{top:25,left:-25,right:25,bottom:-25,near:.5,far:106});
   sun.shadow.bias=-.00035;sun.shadow.normalBias=.027;
   scene.add(sun,sun.target,skyLight);
-  const sky=new T.Mesh(new T.SphereGeometry(137,32,20),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,uniforms:{night:{value:0},north:{value:0},top:{value:new T.Color()},horizon:{value:new T.Color()}},
-    vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 v;uniform vec3 top,horizon;uniform float night,north;
-      void main(){vec3 dir=normalize(v);float h=max(0.,dir.y);
-      vec3 color=mix(horizon,top,pow(min(h*1.65,1.),.66));
-      float a=max(0.,dot(dir,normalize(vec3(-.6,.47,-.9))));
-      color+=vec3(1.,.76,.39)*(.45*pow(a,9.)+pow(a,2000.))*(1.-night);
-      vec2 w=dir.xz/max(.055,h)*3.;
-      float clouds=sin(w.x+.51*sin(w.y*1.6))+cos(w.y*1.17+.77*cos(w.x))+.53*sin(w.x*2.7+w.y)+.24*cos(w.y*5.5);
-      color=mix(color,vec3(1.,.92,.8),smoothstep(.76,2.1,clouds)*.34*smoothstep(.04,.31,h)*(1.-night));
-      vec2 uv=vec2(atan(dir.x,-dir.z),dir.y);
-      vec2 cell=floor(uv*114.);
-      float stars=step(.992,fract(sin(dot(cell,vec2(34.56,13.71)))*34567.));
-      color+=vec3(.75,.85,1.)*stars*night*smoothstep(.03,.24,h)*(1.-smoothstep(.0,.158,length(fract(uv*114.)-.5)));
-      vec2 p=uv-vec2(-.24,.23);
-      color+=vec3(.44,.8,1.)*max(north,night)*(.005/(.002+length(p))+1.94*exp(-min(abs(p.x),abs(p.y))*1450.-length(p)*55.));
-      gl_FragColor=vec4(color,1.);
-      #include <colorspace_fragment>
-    }`
-  }));scene.add(sky);
-  scene.fog=new T.FogExp2(0x9ecaee,.019);
+  const sky=heavens(scene),film=lens(renderer);
+  sun.shadow.camera.updateProjectionMatrix();
   const shade=contactShadows(scene);
   const valley=buildScene(scene),characters={},enemies=[],effects=[];
   const motes=new T.BufferGeometry(),coords=[];
@@ -49,10 +31,7 @@ export function view(canvas){
   motes.setAttribute('position',new T.Float32BufferAttribute(coords,3));
   const pollen=new T.Points(motes,new T.PointsMaterial({color:0xffe689,size:.056,transparent:true,opacity:.81}));scene.add(pollen);
   for(const [id,p] of Object.entries(people)){
-    const kind=p.race||(['elen','alva'].includes(id)?'elf':['bren','veya'].includes(id)?'dwarf':id==='ork'?'orc':'human');
-    const female=['gateEast','rada','lina','veya','alva','vera','ursa','mira','dora','herder','ruta'].includes(id);
-    const peasant=!['gateEast','gateWest','guard','dan','ruan','sever','ork','ursa','alva','elen','loth','sen'].includes(id);
-    characters[id]=person(scene,{peasant,healer:id==='ruta',hat:['herder','farmer','rada','folk1','worker','dora'].includes(id),fighter:['guard','ruan','dan','gateWest','gateEast'].includes(id),armor:!peasant,sword:true,cloth:id==='ruta'?2:p.color,hair:id==='ruta'?0:id==='ruan'?2:kind==='elf'?3:id==='sever'?5:id==='rada'?1:p.color,body:female?1:0,face:['bren','sever','torr','ost','ruan'].includes(id)?2:id==='lina'?1:0,skin:id==='ruta'||id==='ruan'?0:p.color%3,style:['alva','lina','elen','torr'].includes(id)?2:female?1:0},kind);
+    characters[id]=resident(scene,id,p);
     characters[id].act=residentMotion(id,characters[id]);
   }
   const stand=node(scene);
@@ -75,7 +54,7 @@ export function view(canvas){
   function resize(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
     renderer.setPixelRatio(quality?Math.min(devicePixelRatio,1.5):.75);
-    renderer.setSize(innerWidth,innerHeight,false);
+    renderer.setSize(innerWidth,innerHeight,false);film.resize(quality);
   }
   resize();addEventListener('resize',resize);
   function changeDetail(){quality=!quality;renderer.shadowMap.enabled=quality;resize();return quality}
@@ -88,7 +67,7 @@ export function view(canvas){
   function ensureEnemies(s){
     if(enemies.length)return;
     for(const e of s.foes){
-      const creature=e.species==='spider'?spinner(scene):e.kind==='beast'?animal(scene,e.species):e.boss?beast(scene,true):person(scene,{hair:4,skin:e.kind==='orc'?1:2,face:1,body:0,scout:e.scout,riverLost:e.ambush,raider:e.kind==='raider',cloth:e.kind==='orc'?2:e.kind==='raider'?5:4,fighter:true},e.kind==='raider'?'human':e.kind);
+      const creature=adversary(scene,e);
       const ring=new T.Mesh(new T.RingGeometry(e.boss?1.26:.614,e.boss?1.34:.671,48),new T.MeshBasicMaterial({color:0xff492d,side:T.DoubleSide,transparent:true,opacity:.73}));
       scene.add(ring);ring.rotation.x=-Math.PI*.5;enemies.push({...creature,ring});
     }
@@ -157,26 +136,11 @@ export function view(canvas){
     if(s.dream&&!editor){
       dreamScene??=arden();dreamScene.draw(renderer,s.dream,player,run);scene.add(player.root);return;
     }
-    const phase=s.clock%24;
-    const n=editor?0:clamp((Math.cos(phase/24*tau)+.12)*2+.14,0,1);
-    sky.material.uniforms.night.value=n;
-    sky.material.uniforms.north.value=!editor&&s.flags.book?1:0;
-    valley.update(s,t,n);prints(s);
-    drips(dt,!editor&&blood);
     const threat=s.flags.end?(s.flags.end==='break'?1:0):s.flags.guard?.28:s.flags.clan?.94:s.flags.oak?.79:s.flags.forge?.58:s.flags.book?.41:s.flags.start?.24:0;
-    sky.material.uniforms.top.value=color(0x59748b,0x101425,n);
-    sky.material.uniforms.horizon.value=color(0xffd697,0x465274,n);
-    scene.fog.color=color(0x96a6a8,0x263344,n).lerp(new T.Color(0x536673),threat*.52);
     const tide=s.ferry.deadline?clamp(1-Math.hypot(s.x-34,s.z+10)/36,0,1)*clamp((s.seconds-s.ferry.started)*.39,0,1):0;
-    scene.fog.color.lerp(new T.Color(0x44647a),tide*.64);
-    scene.fog.density=editor?.057:.021+threat*.024+tide*.024;
-    skyLight.intensity=1.44-n*.68-threat*.21;skyLight.color=color(0xc0ddf3,0x889bd5,n);
-    sun.intensity=2.07-1.3*n-threat*.56;sun.color=color(0xffd394,0x91bbff,n);
     const x=editor?0:s.x,z=editor?24:s.z,y=height(x,z);
-    const light=editor?.7:(phase-6)*Math.PI/12;
-    sun.position.set(x-27*Math.cos(light),y+18+Math.max(0,Math.sin(light))*21,z+17);sun.target.position.set(x,y,z);
-    sun.shadow.camera.updateProjectionMatrix();
-    focus.position.set(x+1.1,y+2.1,z+1.7);focus.intensity=editor?3:1.55+n*2.35;
+    const atmos=setDay(s,t,new T.Vector3(x,y,z),sun,skyLight,focus,editor,threat,tide),n=atmos.n;
+    valley.update(s,t,n);prints(s);drips(dt,!editor&&blood);
     stand.visible=editor;stand.position.set(x,y+.22,z);
     player.root.position.set(x,y+(editor?.23:0),z);
     player.root.rotation.set(0,editor?rotation:s.ferry.hauling?Math.PI-.09:s.motion&&s.motion.kind!=='step'?Math.atan2(s.motion.x,s.motion.z):Math.PI-s.yaw,0);
@@ -266,11 +230,11 @@ export function view(canvas){
       camera.position.set(x+.24,y+(small?1.25:1.58)+.24*zoom,z+back);camera.lookAt(x,y+(small?.911:1.247)+(small?.28:.615)*zoom,z);
       camera.setViewOffset(innerWidth,innerHeight,innerWidth*.214,0,innerWidth,innerHeight);
     }else{
-      camera.fov=58;
+      camera.fov=53.5;
       // A shoulder offset opens a sightline past the hero at melee range.
       const close=s.foes.some(e=>!e.timid&&dist(s,e)<4.8&&(active(s,e)||s.seconds-e.died<1.6));
       duel+=((close?1:0)-duel)*(1-Math.exp(-dt*5));
-      const lock=new T.Vector3(x,s.swim?.23:y+1.47-duel*.09,z);
+      const lock=new T.Vector3(x,s.swim?.23:y+1.36-duel*.035,z);
       const dir=new T.Vector3(-Math.sin(s.yaw)*Math.cos(s.pitch),Math.sin(s.pitch),Math.cos(s.yaw)*Math.cos(s.pitch));
       const shoulder=new T.Vector3(Math.cos(s.yaw),0,Math.sin(s.yaw));
       const watching=s.ferry.deadline||s.ferry.phase==='ashore';
@@ -294,7 +258,7 @@ export function view(canvas){
       valley.viewDepth.value=back;
       camera.position.copy(lock).addScaledVector(dir,back);
       camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.49);
-      if(back>1.6)lock.addScaledVector(shoulder,flank*.498+framing*(.786-.51*duel));
+      if(back>1.6){const drift=.68+flank*.11+framing*.14;lock.addScaledVector(shoulder,drift);camera.position.addScaledVector(shoulder,.86*drift)};
       if(s.aiming){
         camera.fov=39;
         lock.set(x,y+1.53,z);
@@ -318,9 +282,9 @@ export function view(canvas){
         if((behind>1||back<1.6&&behind>0)&&behind<back+.45&&across<.56)m.visible=false;
       }
     }
-    camera.updateProjectionMatrix();sky.position.copy(camera.position);
+    camera.updateProjectionMatrix();sky(s,t,camera,atmos);
     shade(s,editor,player,characters,enemies);
-    renderer.render(scene,camera);
+    film.draw(scene,camera,atmos,quality,editor);
   }
   let portraits;
   // A single small offscreen context serves the inventory and the entire address book.
