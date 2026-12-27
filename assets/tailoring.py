@@ -61,6 +61,19 @@ def trunk(x,y,z,sex,tag):
             y-=collar*(.006+.012*smooth(-.045,.075,z))
             z+=collar*.018
         else:y-=collar*.006
+    # Take the garment in under the girdle. A flat belt cannot cover
+    # every radial section of the gathered linen and underlying shirt.
+    if tag in ['Kirtle','Linen apron','Skirt mantle','Coattails','Caftan','Willow','Hauberk','Scraps','Gambeson','Border']:
+        tuck=smooth(.886,.996,y)*(1-smooth(1.026,1.126,y))
+        w*=1-.146*tuck;d*=1-.194*tuck;b*=1-.158*tuck
+        if tag in ['Kirtle','Linen apron','Skirt mantle','Coattails']:
+            w*=1-.139*gauss(y,.795,.219)
+    if tag in ['Hauberk','Lamellar','Burial coat','Arden']:
+        # A rigid coat of plates bridges the lower ribs without taking
+        # on every crease of the close-fitting cloth below.
+        m=smooth(1.073,1.163,y)*(1-smooth(1.438,1.542,y))
+        d=d*(1-m)+1.08*m;b=b*(1-m)+.987*m
+        w=w*(1-m)+(.835 if sex=='female' else .94)*m
     # All outer layers (straps, embroidery, rivets) follow the same fit.
     front=smooth(-.043,.044,z)
     scale=b+(d-b)*front
@@ -117,7 +130,7 @@ def leg(x,y,z,sex,tag):
 def tailor(items):
     for name in items:
         obj=parts[name];base=obj.data
-        method=sleeve if name in ['Sleeve','Cuff'] else leg if name in ['Boots','Legwrap'] else trunk
+        method=sleeve if name in ['Sleeve','Cuff',*armPieces] else leg if name in ['Boots','Legwrap',*legPieces] else trunk
         forms=[]
         for sex in ['female','male']:
             if sex=='female':
@@ -131,4 +144,4 @@ def tailor(items):
                 x,z,y=v.co
                 v.co=world(method(x,y,-z,sex,name))
             new.data.update()
-tailor(['Waycoat','Harness','Border','Brigandine','Madder','Ends','Sleeve','Cuff','Boots','Legwrap'])
+tailor(['Waycoat','Harness','Border',*outfits,*armPieces,*legPieces,'Madder','Ends','Sleeve','Cuff','Boots','Legwrap'])

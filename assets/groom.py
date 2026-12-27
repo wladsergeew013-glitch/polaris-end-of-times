@@ -234,11 +234,13 @@ def topknot():
                   (x,.047,z),(x+s*.003,.014,z+.0017),(x,-.025,z-.003),
                   (x+s*.003,rng.uniform(-.08,-.027),z)]
             feather(path,.0048,rng.uniform(.81,1.2),3,10,.11,side)
+module('braid.py')
 for soft in (False,True):
     suffix='.F' if soft else ''
     scalp_guide=head_bvh[soft]
     lining()
-    for style,cut in [('Windswept',short_hair),('River',long_hair),('Topknot',topknot)]:
+    for style,cut in [('Windswept',short_hair),('River',long_hair),('Topknot',topknot),
+        ('Reedcut',cropped),('Parted',billows),('Plaits',plaits)]:
         rng=random.Random(3106)
         m=Skin(style+suffix,'silk')
         cut()

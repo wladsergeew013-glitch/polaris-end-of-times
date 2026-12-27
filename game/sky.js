@@ -90,7 +90,7 @@ function skyline(scene){
     for(let j=0;j<L;j++)for(let i=0;i<N;i++){
       const t=j/(L-1),angle=2*Math.PI*i/N;
       const height=tops[i]*Math.pow(t,.98)+t*(hash()-.5)*4-13*(1.-t);
-      const r=base*(1.-.036*Math.sin(angle*5.7))+(t-.85)*91+13*Math.cos(angle*32.)+6*hash();
+      const r=base*(1.-.036*Math.sin(angle*6))+(t-.85)*91+13*Math.cos(angle*32.)+6*hash();
       const rot=angle+(1-t)*Math.sin(angle*4.)*.041;
       pts.push(Math.sin(rot)*r,height,Math.cos(rot)*r-38);
       const snow=clamp((height-55+hash()*15+Math.sin(angle*87)*11)/16,0,1);

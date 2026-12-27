@@ -34,3 +34,9 @@ Desktop.ini
 *.dwg
 *.dwl
 *.dwl2
+
+# Generated caches and private audio work files
+__pycache__/
+*.pyc
+*.blend1
+*.dat

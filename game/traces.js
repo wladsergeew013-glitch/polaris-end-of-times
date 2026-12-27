@@ -1,4 +1,6 @@
-import {T,node,mesh,ball,bar,box,bake,cyl,brass} from './art.js';
+import {T,node,mesh,ball,box,bake} from './art.js';
+import {acrossGround} from './ranges.js';
+import {wildActor} from './wildlife.js';
 import {height,dist} from './world.js';
 import {flourTrail,sheepAt} from './hunt.js';
 
@@ -63,64 +65,15 @@ export function traces(scene){
 
 // The same ewe stays in the scene after the rescue, including across saves.
 export function snowdrop(scene){
-  const ewe=node(scene),coat=node(ewe),head=node(ewe,0,.724,.512),legs=[];
-  for(let i=0;i<10;i++)ball(coat,i%2?0xd9c298:0xe9dbbc,.186*Math.cos(i*3),.544+.112*Math.sin(i*3),i*.106-.49,.298,.42,.297,1);
-  for(const x of [-.21,.21])for(const z of [-.39,.38]){
-    const leg=node(ewe,x,.444,z);
-    cyl(leg,0x5d4938,0,-.191,0,.087,.07,.39,7);ball(leg,0x2c2122,0,-.393,.014,.078,.062,.1,1);
-    bake(leg);legs.push({leg,phase:x*z<0?Math.PI:0});
-  }
-  ball(head,0x53463f,0,.037,.215,.214,.253,.251,1);
-  for(const k of [-1,1]){
-    ball(head,0x694e40,.241*k,.146,.219,.133,.067,.067);
-    ball(head,0x251d1d,.113*k,.085,.416,.041);
-    ball(head,0xffedcc,.12*k,.101,.451,.011);
-    ball(head,0x251d1d,.045*k,-.05,.447,.016);
-  }
-  cyl(head,0x9f3426,0,-.087,.154,.187,.178,.059);
-  cyl(head,brass,0,-.214,.276,.056,.091,.11);
-  bake(head);bake(coat);
+  const actor=wildActor(scene,'ewe'),ewe=actor.root;
   return (s,t)=>{
     ewe.visible=!!(s.flags.fleece||s.flags.rescuedSheep);
     if(!ewe.visible)return;
     const age=s.flags.rescuedSheep?s.seconds-(s.savedSheepAt??-10):0;
-    const {x,z,yaw,run}=sheepAt(age),phase=age*14;
-    ewe.position.set(x,height(x,z)+(run?.074*Math.sin(phase)**2:0),z);
-    ewe.rotation.y=yaw;
-    for(const {leg,phase:offset} of legs)leg.rotation.x=run?.54*Math.cos(phase+offset):0;
-    head.rotation.x=(age>8?.57+.62*Math.sin(t*1.8):.048*Math.sin(t*4))+(run?.16*Math.sin(phase):0);
-    head.rotation.y=.19*Math.sin(t*2.7);coat.position.y=.019*Math.sin(t*3);
+    const {x,z,yaw,run}=sheepAt(age);
+    acrossGround(actor,x,z,yaw,height);
+    const grazing=age>9?(age-9)%12:11;
+    actor.animate(t,+run,0,{action:grazing<5.81?'eat':'field',part:grazing/5.81,
+      pace:run?4.7:0,odometer:Math.max(0,age-.48)*4.7});
   };
-}
-
-export function spinner(scene){
-  const root=node(scene),body=node(root),legs=[];
-  ball(body,0x372c34,0,.57,-.39,.51,.51,.645,1);
-  ball(body,0x533437,0,.49,.21,.391,.324,.494,1);
-  for(const a of [-1,1]){
-    for(let i=0;i<3;i++){
-      ball(body,0xa44130,.169*a,.981-i*.015,-.22-i*.195,.113,.09,.124,1);
-      ball(body,0xff841e,(.085+.08*i)*a,.594-i*.021,.672-.038*i,.06,.062,.059,1);
-    }
-    bar(body,0xe4c484,[a*.14,.45,.65],[a*.201,.184,.814],.084,.009);
-    for(let j=0;j<4;j++){
-      const foot=node(root,.27*a,.49,.368-.18*j),knee=[a*(.633+j%2*.16),.35+.12*(j%2),(.5-j/3)*1.46];
-      bar(foot,0x402631,[0,0,0],knee,.071,.089);
-      ball(foot,0x9a4e3a,...knee,.098,.091,.098,1);
-      bar(foot,0x251e27,knee,[knee[0]*1.3,-.48,knee[2]*1.64],.088,.013);
-      bake(foot);legs.push({foot,a,j});
-    }
-  }
-  bake(body);
-  return {root,animate(t,run,swing,s){
-    const phase=(s.odometer||0)*6,hop=s.strike?Math.sin(s.strike.t/.71*Math.PI):0;
-    body.rotation.x=hop*.44;
-    body.position.y=hop*.34+.024*Math.cos(t*3);
-    body.position.z=.42*hop;
-    for(const {foot,a,j} of legs){
-      const q=phase+j*Math.PI+(a>0?Math.PI:0);
-      foot.rotation.y=.23*Math.cos(q)*run;
-      foot.rotation.z=a*(Math.max(0,Math.sin(q))*.26*run+hop*.47);
-    }
-  }};
 }

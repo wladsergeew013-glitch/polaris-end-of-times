@@ -91,6 +91,7 @@ def locks(m,path,normal,width,pattern,shade=.88,n=9,twist=0,sweep=.18):
         rows.append(row)
     m.rows('hair',rows,False)
 module("groom.py")
+module("headwear.py")
 for dwarf in (False,True):
     m=Skin('Braids' if dwarf else 'Salt beard','silk')
     rng=random.Random(503)

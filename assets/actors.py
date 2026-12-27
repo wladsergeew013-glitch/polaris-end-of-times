@@ -14,15 +14,18 @@ sc.collection.children.link(library)
 hero=bpy.data.collections.new("01 · The ferryman")
 sc.collection.children.link(hero)
 palette={
+ "plateCap":"6c777c","plates":"808183","worn":"795b48","quilt":"7a7263","lamb":"b19773","pelt":"554737",
+ "plait":"dec49d","fray":"71604b","indigo":"314451","linen":"cfbc93","trim":"9d7042","gore":"6c2d22",
+ "leaf":"687e39","stalk":"718546","lilac":"b0a7d0",
  "flesh":"b77951","lash":"291815","waterline":"864433","madder":"691d1b","north":"892922","pattern":"ead6ab","bone":"cdb583","pitch":"2d2323",
- "skin":"b77951","cheek":"ad654b","lip":"834839","crease":"4c2822","brow":"301d17",
+ "skin":"b77951","cheek":"ad654b","lip":"834839","tooth":"d0b596","crease":"4c2822","brow":"301d17",
  "eyes":"c8bba4","iris":"4e7567","irisDark":"142325","spark":"fff8df","mouth":"3a231f",
  "hair":"593220","hairEdge":"8c5534","hairDark":"321d17","pupil":"100f11","stubble":"49291e",
  "cloth":"385367","seam":"778997","shirt":"827564","stitch":"bba078","hemp":"977854",
  "wool":"493f37","suede":"67412b","hide":"492a1c","wax":"38241b","dark":"241b18","rim":"965f36",
  "old":"63564c","brass":"a7793e","verdigris":"538579","silver":"aeac9e","steel":"7a8588",
  "edge":"c4cbd0","blue":"516370","iron":"44484b","oak":"78462a","cord":"dac098","fawn":"9d663b",
- "fur":"5b483c","white":"e2d5be","red":"723431","enamel":"30737c","dead":"8a8778",
+ "fur":"5b483c","white":"e2d5be","red":"723431","enamel":"30737c","dead":"8a8778","nail":"ad7865","mail":"908e84",
 }
 names=list(palette)
 def color(hex):
@@ -32,7 +35,7 @@ mats={}
 for k,v in palette.items():
     mat=bpy.data.materials.new(k)
     mat.diffuse_color=(*color(v),1)
-    mat.metallic=.63 if k in ['steel','edge','brass','iron','silver','blue'] else 0
+    mat.metallic=.63 if k in ['steel','edge','brass','iron','silver','blue','plates','worn'] else 0
     mat.roughness=.38 if mat.metallic else .74
     mats[k]=mat
 parts={}
@@ -129,76 +132,15 @@ def module(name):
 
 module("heads.py")
 
-# The wrist is the local origin. The prop axis runs through the curled fingers.
-for closed in (False,True):
-    m=Form('Grasp' if closed else 'Rest')
-    m.loft('skin',[
-        (-.099,.009,.023,.017,-.008,.77),(-.088,.023,.047,.016,-.009,.99),
-        (-.073,.028,.053,.013,-.009,1.04),(-.052,.029,.056,.011,-.006,.97),
-        (-.023,.031,.047,.009,0,.92),(.004,.035,.042,.003,0,.9),(.026,.037,.04,-.003,0,.63)],n=18)
-    for i in range(4):
-        z=.053-i*.024
-        l=[.96,1,.95,.79][i];r=.0136*l**.5
-        if closed:
-            path=[(-.014,-.068,z,r*1.22),(-.011,-.09,z,r*1.1),(.001,-.105,z,r),(.026,-.108,z-.002,r),
-                  (.046,-.094,z-.004,r*.94),(.047,-.075,z-.004,r*.88),(.037,-.063,z-.002,r*.78),(.03,-.06,z,.001)]
-            m.oval('cheek',.056,-.074,z-.004,.0015,.008,.006,n=8,shade=1.19)
-        else:
-            path=[(-.014,-.068,z,r*1.2),(-.009,-.092,z,r*1.07),(-.005,-.098-l*.028,z+r*.11,r),
-                  (.008,-.103-l*.044,z-.002,r*.89),(.021+.005*i,-.102-l*.059+i*.004,z-.005,r*.83),
-                  (.033+.005*i,-.107-l*.057+i*.004,z-.005,r*.6),(.037+.005*i,-.104-l*.058+i*.004,z-.005,.001)]
-        m.trace('skin',path,n=9,smooth=2)
-        m.oval('skin',-.021,-.078,z,.009,.012,.011,n=8,shade=.95)
-        m.trace('skin',[(-.029,-.075,z,.0014),(-.032,-.051,z*.72,.0016),(-.029,-.018,z*.48,.00051)],n=5,smooth=1)
-    if closed:
-        thumb=[(.006,-.021,.031,.023),(.022,-.027,.058,.022),(.047,-.042,.061,.018),(.064,-.064,.049,.016),(.064,-.083,.033,.014),(.06,-.088,.025,.002)]
-    else:
-        thumb=[(.006,-.021,.031,.023),(.023,-.026,.053,.021),(.037,-.04,.069,.018),(.043,-.063,.074,.014),(.05,-.081,.068,.011),(.051,-.085,.065,.001)]
-    m.trace('skin',thumb,n=11,smooth=3)
-    m.finish()
-
-# Tapering guard, fuller, darker tang and blade bevels on a separate material.
-for fine in [False,True]:
-    m=Form('Ward' if fine else 'Wayfarer')
-    h=1.029 if fine else .877;metal='steel' if fine else 'old'
-    m.band('wax',-.01,.024,.024,.245,n=14)
-    for i in range(11):
-        m.band('hide' if fine else 'suede',-.112+.019*i,.025,.026,.018,n=12)
-    for y in [-.129,.097]:
-        m.band('brass' if fine else 'iron',y,.031,.031,.024,n=12)
-    m.oval(metal,0,-.16,0,.03,.044,.043,n=12)
-    m.band('brass' if fine else 'iron',-.169,.032,.043,.012,n=12)
-    for s in [-1,1]:
-        m.trace(metal,[(0,.13,0,.037),(0,.128,.061*s,.024),(0,.111,.135*s,.014),(0,.095,.171*s,.017),(0,.091,.181*s,.002)],n=9,flat=.88,smooth=2,guide=(1,0,0))
-        m.oval('brass' if fine else 'silver',0,.106,.157*s,.017,.017,.021,n=10)
-        m.oval('brass' if fine else 'iron',s*.026,.126,0,.016,.034,.035,n=10)
-        if fine:m.oval('enamel',s*.039,.126,0,.007,.022,.021,n=10)
-    blade=[(.139,1),(.186,1.09),(.245,.95),(.41,.90),(.62,.85),(.805,.73),(.899,.52),(1,.007)]
-    for s in [-1,1]:
-        for edge in [-1,1]:
-            for col,points in [(metal,[(0,.008),(.19,.0088),(.32,.014),(.72,.0103)]),('edge' if fine else 'silver',[(.72,.0103),(.96,.002),(1,.0003)])]:
-                rows=[]
-                for i,(y,w) in enumerate(blade):
-                    off=(.0023 if not fine else 0)*sin(2*i+edge)
-                    ring=[((s*x*w,.139+(y-.139)*(h-.139)/.861,edge*width*((.039 if fine else .035)*w+off)),(.77 if fine else .68)+.17*edge+.08*sin(i*3)+.19*x/.016) for width,x in points]
-                    rows.append(ring if s*edge<0 else ring[::-1])
-                m.rows(col,rows,False)
-    m.finish()
+module('equipment.py')
 for fine in [False,True]:
     m=Form('Long sheath' if fine else 'Sheath')
-    h=1.029 if fine else .877
+    h=1.029 if fine else .913
     m.loft('hide',[(.154,.025,.057),(.175,.027,.059),(.36,.024,.052),(h*.86,.022,.042),(h,.019,.019),(h+.025,.003,.003)],n=18)
     for y in [.174,.236,h-.04]:
         m.band('brass' if fine else 'suede',y,.031,.062 if y<.7 else .036,.021,n=16)
     m.trace('rim',[(.026,.19,0),(.026,.38,0),(.019,h-.04,0)],.003,n=6)
     m.finish()
-m=Form("Yew")
-m.band('hide',0,.023,.026,.192,n=12)
-for side in [-1,1]:
-    m.trace('oak',[(0,0,0,.021),(0,.179*side,.019,.033),(0,.38*side,-.011,.023),(0,.592*side,-.145,.014),(0,.704*side,-.174,.011),(0,.753*side,-.14,.005)],n=10,smooth=4,flat=1.18,flutes=3)
-    m.trace('rim',[(0,.119*side,.041,.005),(0,.36*side,.017,.006),(0,.594*side,-.129,.004),(0,.712*side,-.163,.001)],smooth=4)
-    for y,z in [(.102,.01),(.134,.016),(.68,-.17),(.714,-.17)]:m.band('cord',side*y,.016 if y>.4 else .032,.017 if y>.4 else .035,.014,z,n=12)
-m.finish()
 m=Form("Quiver")
 m.loft('hide',[(0,.054,.047),(.031,.075,.061),(.39,.085,.064),(.55,.104,.083)],n=18)
 for y in [.035,.13,.42,.531]:
@@ -212,9 +154,23 @@ for i in range(9):
     for s in [-1,1]:m.oval('white' if i%3 else 'red',u*1.25+s*.008,h-.051,v*1.215,.008,.047,.004,-.14*s,n=8)
 m.finish()
 m=Form("Reed")
-m.trace('hemp',[(0,0,0),(0,0,.83)],.0055,n=8)
-for s in [-1,1]:m.oval('white',s*.009,0,.061,.011,.003,.055,n=9)
-m.trace('iron',[(0,0,.817,.009),(0,0,.838,.019),(0,0,.89,.0005)],n=6,flat=.4)
+m.trace('oak',[(0,0,.001),(0,0,.816)],.00465,n=16)
+m.trace('bone',[(0,0,0,.0056),(0,0,.013,.005),(0,0,.019,.0046)],n=12)
+for sign in [-1,1]:
+    m.trace('bone',[(0,.0036*sign,-.005),(0,.003*sign,.005)],.002,n=6)
+for i in range(3):
+    a=tau*i/3+.26
+    u=sin(a);v=cos(a)
+    for j in range(12):
+        z=.036+j*.0082
+        w=.01+.004*cos((j-4)*.24)
+        points=[(.0037,z,.45),(.0037,z+.009,.87),(w,z-.008,1.24),(w,z-.016,.82)]
+        m.rows('white' if i else 'red',[[((u*d+v*x,v*d-u*x,b),h) for d,b,h in points] for x in [-.00075,.00075]])
+for start in [.02,.129,.791]:
+    for j in range(7):
+        z=start+j*.0014
+        m.trace('cord' if j in (0,5) else 'hide',[(0,0,z),(0,0,z+.00137)],.0052,n=10)
+m.trace('iron',[(0,0,.801,.005),(0,0,.82,.0076),(0,0,.823,.019),(0,0,.883,.00018)],n=8,flat=.315)
 m.finish()
 
 # Travelling clothes. Soft folded linen under a cross belt and a patched hem.
@@ -287,13 +243,6 @@ for j in range(3):
     m.band('seam' if j==1 else 'cloth',-.25+.015*j,.093+.004*sin(j),.095+.005*sin(j),.022,n=23)
 m.loft('skin',[(-.56,.035,.038,.06),(-.521,.036,.041,.046),(-.477,.044,.046,.031),(-.437,.055,.06,.02),
            (-.397,.062,.066,.013),(-.353,.065,.067,.002),(-.329,.061,.061,-.008),(-.311,.062,.061,-.006),(-.28,.061,.072,.005),(-.212,.071,.078,.007)],n=25)
-m.loft('hide',[(-.565,.041,.043,.063),(-.511,.046,.049,.043),(-.429,.063,.065,.022),(-.405,.065,.069,.018)],n=19)
-for y,r,z in [(-.55,.049,.059),(-.51,.053,.046),(-.435,.069,.022),(-.408,.071,.018)]:
-    m.band('suede',y,r,r+.003,.021,z,n=20)
-    m.band('rim',y+.009,r+.002,r+.004,.004,z,n=20)
-for i in range(4):
-    y=-.532+i*.029
-    m.oval('brass',-.053-i*.005,y,.04,.004,.005,.005,n=7)
 m.finish()
 m=Form("Boots")
 def pants(p,u,v,a,j):
@@ -318,19 +267,6 @@ for j in range(3):
     m.trace('suede',pts,n=6,smooth=1,flat=.48)
 m.oval('brass',-.086,-.787,.007,.008,.014,.017,n=9)
 m.finish()
-# Reinforced leather equipment earned in the village.
-m=Form('Brigandine')
-m.loft('wax',[(1.065,.19,.146),(1.188,.192,.144),(1.304,.22,.151),(1.381,.238,.162),(1.46,.242,.159),(1.53,.174,.119),(1.561,.12,.099)],n=34)
-for s in [-1,1]:
-    for j in range(4):
-        y=1.059+.074*j;w=.214+.01*j
-        m.trace('hide' if j%2 else 'suede',[(s*w*.84,y+.043,-.092,.061),(s*w,y,.005,.062),(s*w*.78,y,.113,.057),(s*.039,y+.018,.158,.043)],flat=.329,n=11,smooth=3)
-        for i in [.06,.12]:m.oval('brass',s*i,y+.014,.167 if i==.06 else .157,.005,.005,.005,n=7)
-    for j in range(2):
-        m.trace('iron' if j else 'blue',[(s*.129,1.472+j*.04,-.079,.066),(s*.207,1.448+j*.041,-.015,.112),(s*.231,1.462+j*.038,.067,.094),(s*.144,1.44+j*.033,.126,.055)],n=12,flat=.58,smooth=3)
-    m.trace('brass',[(s*.11,1.508,.138,.006),(s*.154,1.475,.164,.008),(s*.26,1.446,.129,.007)],n=7)
-m.finish()
-
 # Homespun shoulder wrap. A double draw across the breast, a riveted brooch
 # at the pin and ragged ends stiffened by a narrow woven selvage.
 m=Form('Madder')
@@ -438,17 +374,53 @@ m.finish()
 m=Form('Cuff')
 m.band('shirt',-.268,.082,.084,.062,.007,0,26)
 m.band('pattern',-.238,.101,.1,.036,.007,0,26)
-m.band('wax',-.391,.071,.074,.044,.011,0,18)
-m.band('shirt',-.381,.073,.076,.023,.011,0,18)
-m.band('suede',-.565,.043,.046,.039,.061,0,18)
-m.band('wax',-.552,.051,.056,.031,.06,0,22)
-for j in range(6):
-    y=-.54+j*.024
-    fx=-.0495-j*.004
+# A single fitted piece of saddle leather. All piping, eyelets and the
+# broken herringbone stitches reference the same curved surface.
+gauntlet=[(-.562,.035,.038,.061),(-.555,.041,.045,.06),(-.525,.043,.049,.05),
+          (-.50,.048,.052,.04),(-.471,.054,.056,.031),(-.431,.064,.069,.023),
+          (-.403,.069,.074,.014),(-.383,.071,.074,.009),(-.376,.067,.072,.008)]
+def cuffpt(a,y,r=0):
+    _,w,d,z=interpol(gauntlet,y)
+    y+=.005*sin(a*2.0+.41)*(.65+.11*cos(y*31))+.003*sin(a+.7)
+    return ((w+r)*sin(a),y,z+(d+r)*cos(a))
+def layer(k,spec,n=36):
+    rows=[]
+    for y,r,tone in spec:
+        rows.append([(cuffpt(i*tau/n,y,r),tone*(.96+.05*cos(i*tau/n))) for i in range(n)])
+    m.rows(k,rows)
+layer('hide',[(-.558,-.018,.21),(-.562,-.003,.41),(-.562,.001,.76),(-.558,.002,1.12),
+       (-.554,.002,.81),(-.54,.001,.78),(-.521,0,1.00),(-.511,0,.7),(-.497,0,.91),
+       (-.451,0,1.04),(-.418,0,.96),(-.39,.001,.89),(-.381,.002,1.07),
+       (-.376,.001,.66),(-.376,-.008,.55),(-.382,-.018,.33)])
+for y0,w in [(-.546,.014),(-.401,.011)]:
+    layer('wax',[(y0-w,-.002,.36),(y0-w,.002,.62),(y0-w+.002,.0045,1.12),(y0,.005,.85),
+       (y0+w-.002,.004,.92),(y0+w,.003,1.33),(y0+w,-.002,.49)])
     for s in [-1,1]:
-        a=fx+.001*s
-        m.oval('old',a,y,.057+.014*s-j*.006,.0044,.004,.004,n=7)
-        m.trace('hemp',[(a-.001,y,.057+.014*s-j*.006),(a-.0042,y+.021,.057-.014*s-j*.006)],.002,n=4,smooth=1)
+        y=y0+s*(w-.0041)
+        m.trace('rim',[(*cuffpt(i*tau/32,y,.0048),.00121) for i in range(33)],n=6,smooth=1)
+    for j in range(26):
+        a=j*tau/26
+        m.trace('hemp',[(*cuffpt(a,y0-.001,.0052),.00079),(*cuffpt(a+.096,y0+.001,.0054),.00077)],n=4)
+# Cross laces on the outside and a blind-tooled spine on the inside.
+for s in [-1,1]:
+    def eye(z,side,r=0):return cuffpt(-1.38+side*.213,z,r)
+    m.trace('dark',[(*eye(-.53+j*.012,s,.0009),.00163) for j in range(11)],n=6,smooth=1)
+    for j in range(5):
+        y=-.52+.023*j
+        x,b,z=eye(y,s,.0014)
+        m.oval('old',x,b,z,.0027,.0049,.0049,n=8)
+        m.oval('pitch',x-.0016,b,z,.0018,.0031,.0031,n=7)
+        if j<4:
+            m.trace('suede',[(*eye(y,s,.0036),.00139),(*eye(y+.011,0,.0049+.0015*s),.00211),
+                              (*eye(y+.023,-s,.0036),.00139)],n=6,smooth=2)
+    m.trace('rim',[(*cuffpt(1.26+s*.47,-.533+i*.013,.0001),.00108) for i in range(11)],n=5,smooth=2)
+    for j in range(3):
+        y=-.497+j*.033
+        path=[(*cuffpt(1.26+s*a,y+b,.00025),.00108) for a,b in [(-.24,-.016),(.24,0),(-.24,.016)]]
+        m.trace('suede',path,n=5,smooth=2)
+for y in [-.516,-.448,-.427]:
+    x,b,z=cuffpt(1.26,y,.0012)
+    m.oval('brass',x,b,z,.0024,.0036,.0036,n=7)
 m.finish()
 m=Form('Legwrap')
 for j in range(4):
@@ -467,7 +439,9 @@ for i in range(6):
     m.trace('wax',[(.052,-.883+i*.015,.172-i*.016),(-.052,-.883+i*.015,.172-i*.016)],.0046,smooth=1,n=6)
 m.finish()
 
+module('wardrobe.py')
 module('tailoring.py')
+module('fieldwork.py')
 # Blender computes the final split topology, smooth normals and indexed triangles.
 bpy.context.view_layer.update()
 dg=bpy.context.evaluated_depsgraph_get()
@@ -479,8 +453,9 @@ def packed(obj):
     ink=mesh.attributes['Palette'].data
     atlas=mesh.attributes.get('Atlas')
     lids=mesh.attributes.get('Lids')
+    weave=mesh.attributes.get('Weave')
     assert len(mesh.vertices)<65536
-    buffer=bytearray(struct.pack("<I",len(mesh.vertices)|(0x80000000 if atlas else 0)))
+    buffer=bytearray(struct.pack("<I",len(mesh.vertices)|(0x80000000 if atlas else 0)|(0x40000000 if weave else 0)))
     for i,vert in enumerate(mesh.vertices):
         x,y,z=vert.co;nx,ny,nz=vert.normal
         buffer+=struct.pack("<hhhbbbBB",round(10000*x),round(10000*z),-round(10000*y),
@@ -489,6 +464,9 @@ def packed(obj):
             u,v,_=atlas.data[i].vector
             dy,dz,_=lids.data[i].vector
             buffer+=struct.pack("<HHbb",round(65535*clamp(u)),round(65535*clamp(v)),round(10000*dy),round(10000*dz))
+        if weave:
+            u,v,_=weave.data[i].vector
+            buffer+=struct.pack("<HH",round(4096*u),round(4096*v))
     for tri in mesh.loop_triangles:buffer+=struct.pack("<HHH",*tri.vertices)
     evaluated.to_mesh_clear()
     return base64.b64encode(buffer).decode('ascii')
@@ -526,14 +504,44 @@ head=place('Angular',(0,1.708,.042),torso,scale=(1.065,)*3)
 for n in ('Undercoat','Windswept'):place(n,parent=head)
 for n in ('Waycoat','Harness','Border','Madder','Ends'):
     if n in parts:place(n,parent=torso)
+# The two editable hands on the workbench use the same XR armature and
+# joint poses as the player. Keep them out of the flat clothing export.
+from mathutils import Quaternion
+with (ROOT/'game'/'hands-data.js').open(encoding='utf-8') as fp:
+    fp.readline();fp.readline()
+    pose_lib=json.loads(fp.readline().split('=',1)[1].strip().rstrip(';'))
+with bpy.data.libraries.load(str(ROOT/'assets'/'rigs'/'xr'/'hand_r.blend'),link=False) as (src,read):
+    read.objects=['Armature','mesh_Hand_Nails_R']
+def xr_workbench(palm,side):
+    rig,mesh=[o.copy() for o in read.objects]
+    for o in (rig,mesh):hero.objects.link(o)
+    rig.parent=palm
+    rig.data=rig.data.copy()
+    mesh.parent=rig
+    mesh.modifiers[0].object=rig
+    mesh.data=mesh.data.copy()
+    mesh.data.materials.clear();mesh.data.materials.append(mats['skin'])
+    rig.scale=(1 if side>0 else -1,1,1)
+    rig.rotation_mode='QUATERNION'
+    rig.rotation_quaternion=Quaternion((1,0,0),-pi/2)
+    if side<0:
+        q=Vector((.098,.306,1)).normalized().rotation_difference(Vector((0,0,1)))
+        rig.rotation_quaternion=rig.rotation_quaternion @ q
+    for b,a in zip(rig.pose.bones,pose_lib['sword' if side<0 else 'loose']):
+        b.rotation_mode='QUATERNION'
+        basis=b.bone.matrix_local if not b.parent else b.parent.bone.matrix_local.inverted() @ b.bone.matrix_local
+        b.rotation_quaternion=basis.to_quaternion().inverted() @ Quaternion(a)
+    rig.show_in_front=False
+    rig.hide_set(True)
 for side in [-1,1]:
     flip=(1,1,1) if side==-1 else (-1,1,1)
     if 'Sleeve' in parts:place('Sleeve',(.19*side,1.437,0),torso,(-.071,0,.112*side),flip)
     place('Cuff',(.19*side,1.437,0),torso,(-.071,0,.112*side),flip)
     place('Legwrap',(.104*side,.945,0),body,(-.01,side*.09,side*.077),flip)
     if 'Boots' in parts:place('Boots',(.104*side,.945,0),body,(-.01,side*.09,side*.077),flip)
-    palm=place('Grasp' if side<0 else 'Rest',(.274*side,.887,.097),torso,(.265 if side<0 else -.14,0,.12*side),flip)
-    if side<0:place('Wayfarer',(.019,-.082,.017),palm,(pi/2,0,0))
+    palm=place('Right grip' if side<0 else 'Left grip',(.255*side,.887,.097),torso,(.265 if side<0 else -.14,0,.12*side))
+    xr_workbench(palm,side)
+    if side<0:place('Wayfarer',(.028,-.060,-.016),palm,(pi/2,0,0))
 for i,k in enumerate(['Ward','Yew','Quiver','Reed']):
     place(k,(1.19+i*.353,.79 if k!='Quiver' else .39,0),body,(0,.42,0) if k!='Reed' else (-pi*.5,0,0))
 sc.world=bpy.data.worlds.new("Charcoal")

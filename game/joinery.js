@@ -75,7 +75,9 @@ facade.onBeforeCompile=shader=>{
       vec3 wood=quadrant(woodMap,uv*vec2(.45,.87),vec2(1,1));
       grainTint=.17+wood*vec3(2.98,4.35,6.45);
       surface=mix(surface,vec3(dot(surface,vec3(.39,.47,.14))),.12);
-      depth=.063;
+      // Height in metres. A board should read as fibres when viewed at
+      // arm's length. Clamp the generated normal on glancing highlights.
+      depth=.0078;
     }else if(tag<1.5){
       grainTint=quadrant(woodMap,uv.yx*vec2(1.,.55),vec2(0,1))*3.39;
       depth=.12;
@@ -109,6 +111,7 @@ facade.onBeforeCompile=shader=>{
       lighting=vec3(2.67,.88,.205)*timing*radiance*(.54+halo*.9)*bright;
       lighting+=vec3(.071,.061,.054)*(1.-seasonNight)*(.45+.93*wear);
     }else if(tag<12.5){
+      depth=.0021;
       float rings=length(uv-.5)*53.+1.68*grain(site.xz*4.79+site.y*7.8);
       grainTint=vec3(1.34,1.28,1.12)*(.86+.19*cos(rings*2.)+.07*sin(rings*.61));
     }else if(tag>13.5&&tag<14.5){
@@ -148,7 +151,7 @@ facade.onBeforeCompile=shader=>{
     float relief=dot(surface,vec3(.37,.47,.16))+.018*wear;
   `).replace('#include <roughnessmap_fragment>','float roughnessFactor=gloss;')
     .replace('#include <metalnessmap_fragment>','float metalnessFactor=spec;')
-    .replace('#include <normal_fragment_maps>','normal=surfaceBump(normal,-vViewPosition,relief,depth*(1.-smoothstep(7.,24.,length(vViewPosition))));')
+    .replace('#include <normal_fragment_maps>','vec3 raised=surfaceBump(normal,-vViewPosition,relief,depth*(1.-smoothstep(7.,24.,length(vViewPosition))));normal=normalize(mix(normal,raised,.36+.64*smoothstep(.22,.91,dot(normal,raised))));')
     .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=lighting;');
 };
 

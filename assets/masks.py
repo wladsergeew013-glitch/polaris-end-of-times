@@ -124,6 +124,23 @@ def lenses(m,soft):
             rows.append(row)
         m.rows('eyes',rows)
 
+# A shallow oral cavity, kept behind the neutral lip seam. The upper
+# incisors are fixed to the maxilla, the lower lip moves over them.
+def teeth(m,soft):
+    h=-.0675 if soft else -.0715
+    dep=.093 if soft else .0918
+    m.oval('mouth',0,h-.004,dep-.011,.021,.013,.0085,n=24)
+    for i in range(-4,4):
+        x=(i+.5)*.0063
+        z=dep-.0016-11.35*x*x
+        size=1-.12*abs(i+.5)
+        rows=[(h-.0027*size,.00232,.00096,z,x,.64),
+              (h-.00196*size,.00313,.0015,z,x,.79),
+              (h+.0011,.00319,.0019,z,x,.984),
+              (h+.0055,.0029,.0019,z-.00092,x,.75),
+              (h+.0071,.002,.0012,z-.0018,x,.31)]
+        m.loft('tooth',rows,n=10)
+
 def faces_from_blender():
     for soft,points,faces in load_faces():
         m=Skin('Softer' if soft else 'Angular','saga' if soft else 'ren')
@@ -139,6 +156,7 @@ def faces_from_blender():
         m.f+=faces;m.groups+=['flesh']*len(faces)
         head_bvh[soft]=BVHTree.FromPolygons(shell,faces)
         lenses(m,soft)
+        teeth(m,soft)
         m.finish()
 
 head_bvh={}

@@ -90,6 +90,12 @@ h3{margin:21px 0 10px;color:#b0bfc1}
 .lights button{flex-direction:column;gap:4px;min-height:46px;white-space:normal;font-size:.84rem;line-height:1.2}
 .lights i{height:6px;width:87%;border-radius:1px}
 #clips button:last-child:nth-child(odd){grid-column:1/-1}
+#eye{position:absolute;top:15px;left:15px;display:inline-flex;align-items:center;gap:8px;
+  background:#0b141db0;padding:7px 12px 7px 7px;font-size:.86rem;color:var(--ivory)}
+#eye span{border:1px solid #dfbf85a6;border-radius:4px;padding:2px 6px;font-size:.8rem;color:var(--gold)}
+#eye:hover,#eye[aria-pressed=true]{color:var(--gold);background:#101820dc}
+.focus #eye{display:none}
+@media(max-width:1050px){#eye{font-size:0;gap:0;padding:5px}}
 .save{padding:14px clamp(12px,1.55vw,30px);border-top:1px solid var(--line);text-align:center}
 #capture,.accent{background:linear-gradient(#e9c994,#cba264);border:1px solid #f1d7a2;color:#27201c;font-weight:600;min-height:42px}
 #capture{width:100%;gap:11px}

@@ -4,6 +4,12 @@
 *.ico binary
 *.blend binary
 game/atelier-data.js -diff linguist-generated=true
+game/hands-data.js -diff linguist-generated=true
+game/motion-data.js -diff linguist-generated=true
+game/fencing-data.js -diff linguist-generated=true
+*.json.gz binary
+game/wildlife-data.js -diff linguist-generated=true
+*.gltf.gz binary
 *.mp4 binary
 *.mp3 binary
 *.bin binary

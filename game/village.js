@@ -1,12 +1,57 @@
 import {finish,heat} from './joinery.js';
 import {flame} from './flame.js';
-import {stations} from './routines.js';
+import {stations,smiths,sawTable} from './routines.js';
 import {T,tau,tint,node,ball,box,cyl,bar,face,bake} from './art.js';
 import {height,barrier} from './world.js';
 const dark=0x49332b,cut=0xb17e4f;
 
+// A pair of trestles, pegged stretcher and iron bench dog. The kerf and
+// the worker's two wrists share measured coordinates in the station frame.
+export function sawBench(parent){
+  const {slot,line,top}=sawTable,stand=node(parent);
+  const wood=(x,y,z,w,h,d,c=0x9a7251)=>finish(box(stand,c,x,y,z,w,h,d),'pine');
+  const iron=(x,y,z,w,h,d)=>finish(box(stand,0x535360,x,y,z,w,h,d),'metal');
+  for(const x of [.046,1.017]){
+    for(const s of [-1,1]){
+      const leg=wood(x,.213,line+s*.167,.114,.639,.097,0x704d33);
+      leg.rotation.x=-s*.337;
+      for(const y of [.26,.478])
+        finish(bar(stand,0x71442d,[x-.064,y,line+s*(.24-y*.33)],[x+.062,y,line+s*(.24-y*.33)],.015),'cut');
+    }
+    wood(x,.525,line,.148,.118,.518);
+    wood(x,.193,line,.072,.077,.405,0x795133);
+    for(const s of [-1,1])iron(x,.526,line+s*.199,.154,.121,.023);
+  }
+  wood(.532,.238,line,1.186,.099,.063,0x8e5f42);
+  wood(.527,.552,line,1.253,.064,.209);
+  wood(.127,.563,.493,.327,.044,.16);
+  // Two lengths of the same pale timber, with a web left below the cut.
+  wood(.121,.606,line,2.273,.043,.168,0xb67a4e);
+  for(const [a,b] of [[-1.0155,slot-.004],[slot+.004,1.2575]]){
+    wood((a+b)*.5,top-.021,line,b-a,.042,.168,0xd39864);
+    const s=a<slot?-1:1;
+    finish(box(stand,0xd5975e,s<0?a:b,top-.042,line,.003,.084,.168),'cut');
+    for(let i=0;i<5;i++){
+      const len=(b-a)*(.052+.04*(i%3));
+      wood((s<0?a:b)-s*len*.5,top+.0003,line-.063+i*.027,len,.001,.002,0x75452e);
+    }
+  }
+  iron(.198,.636,.485,.044,.245,.044);
+  iron(.198,.684,.558,.046,.026,.172);
+  finish(cyl(stand,0x93603c,.198,.743,.485,.024,.021,.129,12),'pine');
+  for(const y of [.691,.793])finish(cyl(stand,0x454451,.198,y,.485,.026,.026,.012,12),'metal');
+  for(let i=0;i<19;i++){
+    const u=i*5.113,r=.047+.159*Math.abs(Math.sin(u)),x=slot+Math.cos(u)*r;
+    if(Math.abs(x-slot)<.012)continue;
+    wood(x,top+.002,line+.073*Math.sin(u),.015+.009*Math.sin(2*u),.003,.005,0xe4c28a).rotation.y=u;
+  }
+  return stand;
+}
 export function anvils(group){
-  for(const [x,z] of Object.values(stations)){
+  const [mx,mz]=stations.worker;
+  sawBench(node(group,mx,height(mx,mz),mz));
+  for(let dx=-.925;dx<=1.26;dx+=.262)barrier(mx+dx,mz+sawTable.line,.169,true);
+  for(const [x,z] of Object.values(smiths)){
     const ax=x-.31,az=z+.86;
     const stand=node(group,ax,height(x,z),az);stand.scale.y=.665/.748;
     cyl(stand,0x6a4432,0,.148,0,.242,.28,.66,10);

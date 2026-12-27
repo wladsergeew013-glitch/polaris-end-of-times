@@ -217,3 +217,17 @@ button.left{text-align:left}
 @media(max-height:760px){.wardrobe canvas{height:26vh}.wardrobe,.thing{font-size:.87rem}.wardrobe p{margin:.23em 0}.categories,.shortcut{margin:.36rem 0}.shortcut button{min-height:2.4em}}
 #labels .questBadge{font-size:2rem;color:#ffe397}
 #status:empty{display:none}
+/* A living portrait, with a separate column for replies and stage directions. */
+#modal.dialog .withFace{width:min(987px,94vw);padding:1.55rem 1.8rem;border:0;border-radius:0;border-block:1px solid #d5ab6887;box-shadow:0 12px 58px #07101675;background:linear-gradient(112deg,#183239fa,#0a1a22f7 67%,#0b1720f5)}
+.talkPage{display:flex;align-items:flex-start;gap:1.79rem}
+.talkFace{position:sticky;top:.16rem;flex:none;width:min(22vw,26vh,245px);background:radial-gradient(ellipse at 48% 49%,#41626680,transparent 71%);display:flex;flex-flow:column;align-items:center}
+.talkFace canvas{width:100%;height:auto;mask-image:linear-gradient(black 74%,transparent)}
+.talkFace .repeat{font-size:.87rem;background:none;border:0;color:var(--gold);text-align:center;min-height:1.8rem;box-shadow:none;padding:.2em 1em}
+.talkFace .repeat:hover{color:#fff3ce;text-decoration:underline}
+.talkCopy{flex:auto}
+.talkCopy aside{font:italic 1rem/1.39 var(--serif);color:#bfcdc6;margin-top:.4em}
+.talkCopy p{margin:.74em 0;line-height:1.45}
+.talkCopy .stack button{padding:.49rem .68rem;background:linear-gradient(90deg,#4258535c,transparent);border:none;border-left:2px solid #bba67b61;border-radius:0;box-shadow:none}
+.talkCopy .stack button:not(:disabled):hover,.talkCopy .stack button:focus-visible{background:linear-gradient(90deg,#78603b80,transparent);border-color:#f7ce86;color:#fff4d3;transform:none}
+#speechText{pointer-events:none;position:absolute;bottom:26%;left:50%;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#081522de 10% 90%,transparent);color:#ffefd6;text-align:center;padding:.5rem 2.8rem;font:1.14rem/1.39 var(--serif);width:max-content;max-width:72vw;text-shadow:0 1px 5px #000}
+@media (max-height:610px){#modal.dialog .withFace{padding:.92rem 1rem}.talkPage{gap:1.1rem}.talkCopy p{font-size:1.09rem;margin:.5em 0}.talkCopy .stack button{padding:.32rem .55rem}}

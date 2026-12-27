@@ -1,6 +1,10 @@
+import {settleWilds,wander,crossing,atRest,spiritNear,peaceable,animalTitle,animalHeight,keepers} from './ranges.js';
+import {prepare,proceed,throwTime} from './assist.js';
+import {markBlade,washSteel} from './steel.js';
 import {entrances,moveInside} from './homes.js';
 import {flourTrail,readGround} from './hunt.js';
 import {cycles} from './duel.js';
+import {footwork,displacement,stride} from './footwork.js';
 import {threats,trespass} from './letter.js';
 import {dock,windlass,bellPost,crankSpot} from './pier.js';
 import {freshFerry,rescued,castAtProw,stepFerry,ferryGoal} from './ferry.js';
@@ -152,7 +156,9 @@ for(const [id,name,role,x,z,color,race] of [
   ['loth','Лот','Эльф • хранитель рощи',-143,-53,1,'elf'],
   ['ursa','Урса','Орчиха • тень у камня',141,-85,4,'orc'],
   ['ost','Ост','Почтмейстер южной заставы',-23,117,4,'human'],
-  ['sen','Сен','Эльф • последний писец',-112,-128,0,'elf']
+  ['sen','Сен','Эльф • последний писец',-112,-128,0,'elf'],
+  ['sayana','Саяна','Посланница Степного союза',-8.3,28.1,3,'human'],
+  ['amar','Амар','Купец из Медных Гаваней',20,6.65,4,'human']
 ])people[id]={name,role,spots:[[x,z],[x+2,z],[x+1,z+2]],color,race};
 export const raceOf=id=>people[id]?.race||(['elen','alva'].includes(id)?'elf':['bren','veya'].includes(id)?'dwarf':id==='ork'?'orc':'human');
 export const peoples={human:['Человек','Универсал · быстрее учит в пути'],elf:['Эльф','Созвучие · +4 к силе заклинаний'],dwarf:['Гном','Горное дело · +1 руды и камня'],orc:['Орк','Стойкость']};
@@ -160,6 +166,7 @@ export const withFolk=(s,race)=>Object.keys(s.party).some(id=>raceOf(id)===race)
 export const objects=[
   ['winch','Лебёдка',windlass.x,windlass.z,'winch'],['watchbell','Колокол дозора',bellPost.x,bellPost.z,'watchbell'],
   ['tag','Медный жетон',38,-6.71,'tag'],
+  ...Object.values(keepers).map(p=>[p.id,p.title,p.x,p.z,p.kind]),
   ['mill','Стол заказов',-78,32,'table'],['lamp','Паромный фонарь',34,-5,'lamp'],
   ['ledger','Судовой журнал',151,32,'book'],['bell','Первый колокол',0,-201,'bell'],
   ['forge','Гномья плавильня',-142,52,'rune'],['oak','Древо имён',-149,-56,'rune'],
@@ -201,10 +208,12 @@ export function upgrade(s){
     const missing=createGame(s.hero,s.id).foes.filter(e=>e.ambush||e.weaver);
     s.foes.splice(-1,0,...missing);
   }
+  settleWilds(s,nearestFree);
   return s;
 }
 export function speciesName(e){
-  return e.weaver?'Луговой тенётник':e.ambush?'Сухой утопленник':e.drowned?'Утопленник':e.raid?'Налётчик':e.scout?'Мёртвый лазутчик':({wolf:'Серый волк',boar:'Кабан',deer:'Олень',hare:'Заяц',dead:'Мёртвый латник',orc:'Орк-варвар',boss:'Вестник'})[e.species||e.kind]||'Зверь';
+  if(e.species&&animalTitle[e.species])return animalTitle[e.species];
+  return e.weaver?'Луговой тенётник':e.ambush?'Сухой утопленник':e.drowned?'Утопленник':e.raid?'Налётчик':e.scout?'Мёртвый лазутчик':({dead:'Мёртвый латник',orc:'Орк-варвар',boss:'Вестник'})[e.species||e.kind]||'Зверь';
 }
 export function createGame(hero,id){
   hero={...hero,race:0};
@@ -247,6 +256,7 @@ export function createGame(hero,id){
   for(const e of s.foes)if(blocked(e.x,e.z)){
     Object.assign(e,nearestFree(e.x,e.z));e.homeX=e.x;e.homeZ=e.z;
   }
+  settleWilds(s,nearestFree);
   return s;
 }
 function nearestFree(x,z){
@@ -276,6 +286,7 @@ export function visibleNPC(s,id){
 export const opened=f=>!!(f.forge&&f.oak&&f.clan);
 export function active(s,e){
   if(!e||e.hp<=0)return false;
+  if(e.keeper)return s.flags[e.species]==='wrath';
   if(e.weaver)return !!s.flags.fleece;
   if(e.ambush)return !!s.flags.ambush;
   if(e.breach)return trespass(s.flags);
@@ -362,6 +373,7 @@ export function target(s,id){
   if(id==='breach')return threats(s).sort((a,b)=>dist(s,a)-dist(s,b))[0]||npcAt(s,'guard');
   if(id==='drowned')return s.foes.filter(e=>e.drowned&&active(s,e)).sort((a,b)=>dist(s,a)-dist(s,b))[0]||windlass;
   if(id==='boss')return s.foes.at(-1);
+  if(id in keepers)return s.foes.find(e=>e.species===id)||keepers[id];
   if(id==='herb'||id==='ore')return objects.filter(o=>o.type===id&&visibleObject(s,o)).sort((a,b)=>dist(a,s)-dist(b,s))[0]||object(id==='ore'?'cave0':'fire');
   return object(id);
 }
@@ -416,23 +428,29 @@ export function selectMode(s,name,say){
   if(need&&!s.flags[need]){
     say({bow:s.flags.huntLost?'Закажите лук у Доры после запуска лесопилки':'Лук у Марта за расследование или у Доры на лесопилке',spark:'Научитесь у Элена на южной дороге',frost:'Альва учит Инею за три синецвета',chain:'Элен учит Цепи при Созвучии II'}[name]);return false;
   }
+  if(s.sheathed||name!==s.mode)s.equip={prev:s.sheathed?'':s.mode,at:s.seconds};
   s.mode=name;s.aiming=false;if(name==='bow')s.lock=-1;s.sheathed=false;s.charge=0;s.guardTime=0;
   say(title);return true;
 }
-function damageFoe(s,e,damage,fx,skill,civilian=false){
+function damageFoe(s,e,damage,fx,skill,civilian=false,origin=s){
   if(e.hp<=0)return;
   e.hp=Math.max(0,e.hp-damage);e.hitAt=s.seconds;
   if(!civilian)e.tagged=true;
+  if(skill==='blade'&&!e.boss)markBlade(s,e);
   if(skill)train(s,skill,1,txt=>fx('say',txt));
-  fx('hit',e,damage);
+  fx('hit',e,damage,origin);
   if(!e.hp){
-    const earned=reward(s,e,fx,civilian);
+    const earned=reward(s,e,fx,civilian,origin);
     if(e.breach&&!threats(s).length){
       log(s,'Следы у калитки оборвались. На северной дороге снова можно ходить без дозора.');
       s.trust++;relate(s,'guard',1,'Очистил северную дорогу');
     }
     if(e.boss){s.flags.guard=true;log(s,'Вестник исчез. Сквозь трещину в небе видна крепость Арден.');disturb(s,16)}
     if(s.foes[s.lock]===e)s.lock=-1;
+    if(e.keeper){
+      s.flags[e.species]='slain';
+      log(s,e.species==='leshy'?'Последний корень отцепился от узды. Надо рассказать Саяне, как открылась дорога.':'В волне мелькнуло имя. На мокром дереве снова видны буквы. Пора к Амару.');
+    }
     if(e.weaver){s.flags.weaverDead=true;log(s,'Тенётник погиб. Надо вызволить овцу из паутины.')}
     if(e.ambush&&!s.foes.some(m=>m.ambush&&m.hp>0))log(s,'Под корнями видны тюки. Стоит осмотреть бечёвку.');
     if(e.raid)settleRaid(s,txt=>fx('say',txt));
@@ -446,11 +464,14 @@ export function beginSwing(s,side='left'){
   s.strike={side,t:0,...cycles[side],hit:false,from};
   s.energy-=9;return true;
 }
-export function evade(s,dir,jump=false){
-  if(s.room||s.motion||s.strike||s.swim||s.energy<16)return false;
-  const heavy=!!s.flags.armor,kind=jump?'jump':heavy?'step':'roll',d=Math.hypot(dir.x,dir.z);
-  s.motion={kind,x:d?dir.x/d:Math.sin(s.yaw),z:d?dir.z/d:-Math.cos(s.yaw),t:0,duration:jump?.72:heavy?.38:.62};
-  s.energy-=16;s.guardTime=0;
+export function evade(s,dir,jump=false,sprint=dir.run??s.sprinting){
+  if(s.room||s.dream||s.motion||s.strike||s.swim||s.ferry.hauling||s.hp<=0)return false;
+  const engaged=s.lock>=0||s.guardTime>0||s.seconds-s.lastHit<2.7||
+    s.foes.some(e=>!e.timid&&active(s,e)&&dist(s,e)<4.8);
+  const motion=footwork(s,dir,jump,sprint,engaged,blocked);
+  if(!motion)return false;
+  s.motion=motion;s.sprinting=false;
+  s.energy-=motion.cost;s.guardTime=0;s.guardBlend=0;s.aiming=false;s.charge=0;
   if(!jump&&s.lessons===3)s.lessons=4;
   return true;
 }
@@ -470,11 +491,8 @@ function combatStep(s,dt,p,fx){
     p={...p,x:p.x*.42,z:p.z*.42,block:false,busy:true,run:false};
   }
   if(m){
-    m.t=Math.min(m.t+dt,m.duration);
-    const f=m.t/m.duration,air=m.kind==='jump';
-    const k=air?1.33:Math.sin(f*Math.PI)*(m.kind==='roll'?2.43:2.16);
-    p={x:m.x*k,z:m.z*k,busy:true,run:false,dodge:!air&&f>.12&&f<.78,block:false};
-    if(f>=1)s.motion=null;
+    p=displacement(m,dt);
+    if(m.t>=m.duration)s.motion=null;
   }
   if(p.block&&s.lessons===2&&dist(s,object('dummy'))<4)s.lessons=3;
   if(s.lessons===4&&!s.flags.trained){s.flags.trained=true;gainExperience(s,25);s.potion++;log(s,'Урок у чучела пройден. Элен отдал зелье.');fx('say','Урок окончен · +25 опыта и зелье')}
@@ -488,7 +506,7 @@ export function bowRay(s,view,range=modes.bow[2]){
   let end=skip+range,index=-1;
   for(let i=0;i<s.foes.length;i++){
     const e=s.foes[i];if(!active(s,e)||dist(s,e)>range+.4)continue;
-    const [w,h]=e.boss?[1,1.58]:e.species==='hare'?[.29,.3]:e.kind==='beast'?[.55,e.species==='deer'?.86:.56]:[.427,1.02];
+    const [w,h]=e.boss?[1,1.58]:e.kind==='beast'?[e.species==='hare'?.247:e.species==='fox'?.29:e.keeper?.634:.55,animalHeight[e.species]||.56]:[.427,1.02];
     const x=e.x-origin.x,y=height(e.x,e.z)+h-origin.y,z=e.z-origin.z;
     const k=(w/h)**2,a=1+(k-1)*dir.y*dir.y,b=x*dir.x+y*k*dir.y+z*dir.z;
     const disc=b*b-a*(x*x+y*y*k+z*z-w*w);
@@ -512,12 +530,13 @@ export function attack(s,mode,fx,side='front',charge=0,reserved=false,view=null)
   if(need&&!s.flags[need])return false;
   const melee=mode==='blade',arrow=mode==='bow',skill=arrow?'archery':melee?'blade':'echo';
   const cost={blade:side==='front'?7:9,bow:10,spark:15,frost:22,chain:30}[mode];
-  if(s.swim||(!reserved&&s.energy<cost)||s.guardTime>0)return false;
+  if(s.swim||s.motion||(!reserved&&s.energy<cost)||s.guardTime>0)return false;
   if(arrow){
     if(!s.aiming||s.motion||s.ferry.hauling||s.mode!=='bow')return false;
     const aim=bowRay(s,view,range),e=s.foes[aim.index],power=clamp(charge,0,1);
     const shot={index:aim.index,x:e?.x,z:e?.z,time:Math.max(.055,dist(s,aim)/37),
       damage:Math.round(9+power*25+level(s,skill)*3+(s.flags.made_bow?7:0))};
+    s.bowShot={at:s.seconds,power};
     s.energy-=cost;s.arrows.push(shot);fx('arrow',aim,shot.time);return true;
   }
   const locked=s.foes[s.lock],candidates=s.foes.filter(e=>{
@@ -547,6 +566,7 @@ export function attack(s,mode,fx,side='front',charge=0,reserved=false,view=null)
     if(chosen)s.riposte=0;
     if(!chosen)s.combo=0;
   }else{
+    s.cast={mode,at:s.seconds};
     fx(mode,chosen);
     const power=level(s,'echo')*3+(withFolk(s,'elf')?4:0)+(s.flags.charm?5:0);
     if(mode==='frost'){chosen.slow=4.5;chosen.wind=0;chosen.cooldown=1.8}
@@ -603,6 +623,9 @@ export function tick(s,dt,player,fx){
     player={...player,x:(spot.x-s.x)*k,z:(spot.z-s.z)*k,run:false,busy:true,block:false};
   }
   player=combatStep(s,dt,player,fx);
+  s.aimPhase=s.mode==='bow'&&!s.sheathed?clamp((s.aimPhase||0)+dt*(s.aiming?4.7:-4.3),0,1):0;
+  if(s.bowShot&&(s.seconds-s.bowShot.at>=.51||s.mode!=='bow'))s.bowShot=null;
+  if(s.bowEase)s.bowEase=s.mode!=='bow'||s.sheathed?0:Math.max(0,s.bowEase-dt*4.5);
   s.guardTime=player.block&&s.energy>0?s.guardTime+dt:0;
   s.guardBlend=s.motion||s.strike?0:clamp((s.guardBlend||0)+dt*(s.guardTime>0?7.3:-5.4),0,1);
   s.riposte=Math.max(0,s.riposte-dt);s.recoil=Math.max(0,(s.recoil||0)-dt*4.4);
@@ -622,21 +645,43 @@ export function tick(s,dt,player,fx){
     }
   }
   for(let o of objects)if(o.id in s.taken&&s.seconds-s.taken[o.id]>160&&o.type==='herb')delete s.taken[o.id];
-  const speed=s.swim?2.54:player.run&&s.energy>2?6.6:3.85;
+  const speed=player.motion?1:s.swim?2.54:player.run&&!player.block&&s.energy>2?6.6:3.85;
   const ox=s.x,oz=s.z;
-  move(s,player.x*dt*speed,player.z*dt*speed);
-  s.swim=water(s.x,s.z);
+  if(player.motion){
+    const dx=player.x*dt,dz=player.z*dt,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.095));
+    for(let i=0;i<steps;i++){
+      // In flight, keep both coordinates on the tested path. Sidestepping
+      // along one axis could place the other foot inside the rock.
+      const x=s.x+dx/steps,z=s.z+dz/steps;
+      if(blocked(x,z,.32,player.clearLow))break;
+      s.x=x;s.z=z;
+    }
+  }else move(s,player.x*dt*speed,player.z*dt*speed);
+  s.swim=!(player.air&&s.motion)&&water(s.x,s.z);
+  washSteel(s,dt);
   readGround(s,fx);
   tickLife(s,dt,fx,damageFoe);
   if(s.sortie?.quest==='mill'&&s.town.mill!=='siege')finishSortie(s);
-  const walked=Math.hypot(s.x-ox,s.z-oz);s.odometer=(s.odometer||0)+walked;
+  const walked=Math.hypot(s.x-ox,s.z-oz);
+  s.sprinting=speed===6.6&&walked>.001;
+  stride(s,player.motion?0:s.x-ox,player.motion?0:s.z-oz,dt);
+  if(!player.motion)s.odometer=(s.odometer||0)+walked;
+  if(s.swim)s.motion=null;
   follow(s,dt,fx);
   if(walked>.001){
     train(s,'step',walked/27,msg=>fx('say',msg));
     if(speed===6.6)s.energy=Math.max(0,s.energy-dt*(11-level(s,'step')));
   }
   if(!player.busy&&!player.block&&(speed!==6.6||walked===0))s.energy=Math.min(stamina(s),s.energy+dt*(17+level(s,'step')));
+  for(const e of s.herd||[])if(dist(e,s)<39)wander(s,e,dt,blocked,water,fx);
   for(const e of s.foes){
+    if(e.keeper&&e.hp>0){
+      spiritNear(s,e,fx);
+      if(peaceable(s,e)){
+        e.face=Math.atan2(s.x-e.x,s.z-e.z);
+        e.sniff=null;atRest(e,dt);
+      }
+    }
     if(!active(s,e))continue;
     if(e.drowned&&s.seconds-s.ferry.moored<1.53){
       walkFoe(e,0,dt*1.41,dt);continue;
@@ -647,16 +692,17 @@ export function tick(s,dt,player,fx){
     if(!e.timid&&d<9&&s.seconds>(s.cryAt||0)){
       fx('growl',e);s.cryAt=s.seconds+5.6;
     }
-    if(e.timid&&d<7){
-      const k=dt*4.6/Math.max(.05,d);walkFoe(e,(e.x-s.x)*k,(e.z-s.z)*k,dt);continue;
-    }
+    if(e.timid){wander(s,e,dt,blocked,water,fx);continue}
     e.slow=Math.max(0,(e.slow||0)-dt);
     e.cooldown=Math.max(0,e.cooldown-dt);
     if(e.wind>0){
+      if(e.kind==='beast')atRest(e,dt);
       e.wind-=dt;
       if(e.wind<=0){
         e.swingAt=s.seconds;
-        const inRange=!player.dodge&&d<(e.boss?3.5:2.35)&&clearLine(s,e);
+        const beast=e.kind==='beast'&&!e.weaver;
+        if(beast)fx('snap',e);
+        const inRange=!player.dodge&&d<(e.boss?3.5:e.keeper?2.45:beast?1.946:2.35)&&clearLine(s,e);
         const parry=s.guardTime>0&&s.guardTime<.32;
         const blockCost=parry?3:(e.boss?24:14)-level(s,'guard');
         if(inRange&&s.guardTime>0&&Math.abs(relative(s,e))<1.38&&s.energy>=blockCost){
@@ -666,7 +712,7 @@ export function tick(s,dt,player,fx){
         }else if(inRange&&s.shield>0){
           train(s,'echo',1,txt=>fx('say',txt));fx('block',e);
         }else if(inRange){
-          const damage=({boss:24,dead:12,beast:10,orc:16,raider:14}[e.kind])-(s.flags.armor?5:0);
+          const damage=(e.keeper?18:({boss:24,dead:12,beast:10,orc:16,raider:14}[e.kind]))-(s.flags.armor?5:0);
           s.hp=Math.max(0,s.hp-damage);s.recoil=1;fx('hurt',e,damage);
         }
         e.cooldown=e.boss?1.35:1.6;
@@ -675,13 +721,22 @@ export function tick(s,dt,player,fx){
     }
     if(d>32)continue;
     const home=point(e.homeX,e.homeZ);
-    const chase=!e.timid&&d<(e.ambush||e.weaver?10:e.boss?11:e.kind==='beast'?5.4:7)&&dist(s,home)<(e.boss?15:10)&&(!s.flags.end||s.flags.end==='break'||e.raid||e.breach||e.ambush||e.weaver);
-    if(chase&&d<(e.boss?2.9:1.7)&&e.cooldown===0){e.wind=e.boss?.97:.72;continue;}
-    if(chase&&d<1.46)continue;
+    const beast=e.kind==='beast'&&!e.weaver;
+    const huntRange=e.keeper||e.ambush||e.weaver?10:e.boss?11:beast?5.4:7;
+    const chase=d<huntRange&&dist(s,home)<(e.boss?15:10)&&(!s.flags.end||s.flags.end==='break'||e.raid||e.breach||e.ambush||e.weaver||beast);
+    if(!chase&&beast){wander(s,e,dt,blocked,water,fx);continue}
+    if(chase&&d<(e.boss?2.9:e.keeper?2.01:1.7)&&e.cooldown===0){
+      e.wind=e.boss?.97:.72;
+      e.face=Math.atan2(s.x-e.x,s.z-e.z);
+      if(beast){e.sniff=e.roam=null;atRest(e,dt)}
+      continue;
+    }
+    if(chase&&d<(e.keeper?1.82:1.46)){if(beast)atRest(e,dt);continue}
     const dest=chase?s:point(home.x+Math.sin(s.seconds*.53+e.homeX)*1.4,home.z+.82*Math.cos(s.seconds*.61+e.homeX));
     const k=dt*(chase?({boss:2.05,beast:3.34,dead:1.9,orc:2.45,raider:2.4}[e.kind]):.8)/Math.max(dist(dest,e),.1);
     const pace=e.slow>0?k*.28:k;
-    walkFoe(e,(dest.x-e.x)*pace,(dest.z-e.z)*pace,dt);
+    if(beast)crossing(e,(dest.x-e.x)*pace,(dest.z-e.z)*pace,dt,blocked,water);
+    else walkFoe(e,(dest.x-e.x)*pace,(dest.z-e.z)*pace,dt);
   }
   s.shield=Math.max(0,(s.shield||0)-dt);
   s.wardTime=Math.max(0,(s.wardTime||0)-dt);
@@ -704,7 +759,10 @@ export const companions={
 function recruit(s,id){
   if(s.party[id])return;
   const pos=npcAt(s,id);
-  s.party[id]={x:pos.x,z:pos.z,cool:1,face:Math.PI};
+  // Preserve the one-second reaction to recruitment. Wind-up is part of
+  // that delay, including the first interrupt from Veya or Ruan.
+  const wind=id==='lina'?throwTime:['veya','ruan','guard'].includes(id)?cycles.left.contact:0;
+  s.party[id]={x:pos.x,z:pos.z,cool:1-wind,face:Math.PI};
 }
 function dismiss(s,id){
   if(!s.party[id])return;
@@ -778,7 +836,8 @@ function follow(s,dt,fx){
     }
     p.moving=dist(old,p)/dt;
     if(dist(s,p)<15&&clearLine(s,p))notice(s,id,p);
-    if(p.cool>0)return;
+    proceed(s,id,p,fx,damageFoe);
+    if(p.cool>0||p.action)return;
     if(id==='ruta'){
       if(s.hp<77&&dist(s,p)<6){s.hp=Math.min(100,s.hp+18);fx('heal',p);p.cool=7}return;
     }
@@ -787,11 +846,9 @@ function follow(s,dt,fx){
     }
     if(!enemy||dist(p,enemy)>(melee?2.45:9)||!clearLine(p,enemy))return;
     p.face=Math.atan2(enemy.x-p.x,enemy.z-p.z);
-    p.swingAt=s.seconds;
     p.cool={ruan:2.35,guard:1.55,veya:2.9,lina:2.75,elen:3.1}[id];
     const damage={ruan:14,guard:10,veya:7,lina:8,elen:7}[id];
-    if(id==='veya'||id==='ruan'){enemy.wind=0;enemy.cooldown=1.35}
-    fx('ally',enemy,p);damageFoe(s,enemy,damage,fx);
+    prepare(s,id,p,enemy,melee?2.45:9,damage);
   });
 }
 export function ward(s,say){

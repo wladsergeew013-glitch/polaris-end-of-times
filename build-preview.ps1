@@ -21,7 +21,7 @@ try {
     Copy-Item -LiteralPath 'docs/Preview.md' -Destination (Join-Path $OutputPath 'README.md')
     $images = Join-Path $OutputPath 'images'
     New-Item -ItemType Directory -Force -Path $images | Out-Null
-    Get-ChildItem -LiteralPath 'docs/images' -File -Filter '*-060.png' | Copy-Item -Destination $images
+    Get-ChildItem -LiteralPath 'docs/images' -File -Filter '*-070.png' | Copy-Item -Destination $images
 } finally {
     Pop-Location
 }

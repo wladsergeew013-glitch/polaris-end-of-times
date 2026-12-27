@@ -5,14 +5,14 @@ import {beat,isWorking} from './routines.js';
 
 // Two continuous beds share a noise buffer. Short sounds depend on where
 // the listener is, the hour and actual distance walked, even at low FPS.
-export function soundscape(ctx,noise,ping){
+export function soundscape(ctx,noise,ping,out=ctx.destination){
   const wind=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=wind.getChannelData(0);
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
   function bed(freq,q,speed){
     const src=ctx.createBufferSource(),bp=ctx.createBiquadFilter(),amp=ctx.createGain();
     src.buffer=wind;src.loop=true;src.playbackRate.value=speed;
     bp.type='bandpass';bp.frequency.value=freq;bp.Q.value=q;
-    amp.gain.value=0;src.connect(bp).connect(amp).connect(ctx.destination);src.start();
+    amp.gain.value=0;src.connect(bp).connect(amp).connect(out);src.start();
     return amp.gain;
   }
   const air=bed(282,.92,.72),river=bed(1530,.49,1.05);
@@ -21,7 +21,7 @@ export function soundscape(ctx,noise,ping){
     const src=ctx.createOscillator(),gain=ctx.createGain();
     src.frequency.setValueAtTime(hz,t);src.frequency.exponentialRampToValueAtTime(end,t+duration);
     gain.gain.setValueAtTime(.00001,t);gain.gain.exponentialRampToValueAtTime(vol,t+duration*.3);
-    gain.gain.exponentialRampToValueAtTime(.00001,t+duration);src.connect(gain).connect(ctx.destination);
+    gain.gain.exponentialRampToValueAtTime(.00001,t+duration);src.connect(gain).connect(out);
     src.start(t);src.stop(t+duration+.01);
   }
   return (s,walked,off)=>{

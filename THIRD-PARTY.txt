@@ -28,12 +28,37 @@ Microsoft.Web.WebView2 1.0.2903.40
   Мотив сна на посту вдохновил авторов игры. Тексты рассказа и его
   переводов в сборку не входят.
 
-Для озвучивания используются голоса, установленные в Windows.
-Голосовые пакеты в архив не входят.
+Музыка и вымышленные русские голоса для «Поляриса»
+  Записи созданы с OpenAI Sound. В игре используются смонтированные
+  реплики и четыре инструментальных трека. Воспроизведение локальное.
+  Закрытая библиотека голосов и данные генерации не входят в комплект.
 
 Blender Studio — Human Base Meshes 1.4.1 (CC0)
   https://www.blender.org/download/demo-files/#assets
   Измерения пропорций и сетки головы и шеи использованы для моделей
   персонажей. Обработка и подгонка выполняются в assets/measure.py,
   assets/masks.py и assets/tailoring.py.
+  https://creativecommons.org/publicdomain/zero/1.0/
+
+Miodrag Sejic (DigitalN8m4r3) — Hand Models for Godot XR Tools (CC0)
+  https://github.com/GodotVR/godot-xr-tools/tree/6c6189bdfcdf855052ef1aeb9f3e0ec4c7a7eb60/addons/godot-xr-tools/hands
+  Исходник правой руки, скелет, позы пальцев и карты кожи. Левая рука
+  отражена. Подгонка хвата и упаковка моделей выполняются в assets/hands.py.
+  Исходные условия сохранены в assets/rigs/xr/License.md.
+
+Kay Lousberg — KayKit Character Animations 1.1 Free (CC0)
+  https://kaylousberg.itch.io/kaykit-character-animations
+Quaternius — Universal Animation Library 1 и 2 Standard (CC0)
+  https://quaternius.com/packs/universalanimationlibrary.html
+  https://quaternius.com/packs/universalanimationlibrary2.html
+  Использованы выбранные движения скелета. В игре изменены пропорции,
+  фазы, положение рук и направление оружия. Исходные дорожки находятся
+  в assets/rigs/actions.json.gz. Обработка выполняется скриптами
+  assets/motion-source.mjs, assets/motion.mjs и assets/fence.mjs.
+
+Quaternius — Ultimate Animated Animals и Ultimate Monsters (CC0)
+  https://quaternius.com/packs/ultimateanimatedanimals.html
+  https://quaternius.com/packs/ultimatemonsters.html
+  Исходные сетки, скелеты и движения животных находятся в assets/rigs.
+  Подготовка моделей выполняется в assets/bestiary.py.
   https://creativecommons.org/publicdomain/zero/1.0/

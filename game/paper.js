@@ -94,6 +94,15 @@ export function paper(canvas,s,id,world){
   }
   const v=canvas.viewport=views[+world];
   c.setTransform(v.zoom,0,0,v.zoom,v.x,v.y);c.drawImage(bases[+world],0,0);
+  if(s.flags.traceCity&&!world){
+    // Nine points mentioned in both quests become an overlay on the local sheet.
+    const stars=[[-21,1],[-13,4],[-7,-1],[0,-4],[7,0],[16,-6],[22,3],[5,11],[-12,14]].map(([x,z])=>pt(x,z));
+    c.save();c.setLineDash([12,10]);
+    stroke('#218184bb',3,[...stars,stars[0]]);
+    stroke('#21818499',2.4,[stars[2],stars[8],stars[4],stars[7],stars[1],stars[5]]);
+    for(const [x,y] of stars){dot(x,y,7,'#86e0ce','#28424c');dot(x,y,3,'#fdf2d5','#d8be85')}
+    c.restore();caption('Арден',stars[3][0]+2,stars[3][1]-27,24);
+  }
   canvas.stones=sites.map(k=>{
     const p=signpost(k),[x,y]=pt(p.x,p.z),open=k==='home'||s.flags['visit'+k];
     return {k,x,y,open,title:siteName(k)};

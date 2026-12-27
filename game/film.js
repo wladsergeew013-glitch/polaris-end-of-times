@@ -70,8 +70,10 @@ const process=`
     float dist=length(delta);
     vec3 dir=normalize(delta);
     float dp=max(0.,dot(sol,dir));
-    if(quality>.5&&-p.z<26.)c*=contact(p,grit);
-    if(-p.z<590.&&indoor<.5){
+    if(quality>.5&&-p.z<26.&&-p.z>.091)c*=contact(p,grit);
+    // The farthest ridge is more than 590 m away on the southern shelf.
+    // Test the sky sample itself. A distance threshold bisects the rock face.
+    if(texture2D(depths,v).r<.999998&&indoor<.5){
       float d=max(.0,dist-3.4);
       float valley=1.-smoothstep(1.,24.,loc.y);
       float mist=0.;
@@ -115,10 +117,10 @@ const process=`
 `;
 export function lens(renderer){
   const advanced=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float');
-  if(!advanced)return {draw:(scene,camera,opts)=>{
+  if(!advanced)return {draw:(scene,camera,opts,quality,editor,indoor,damage,overlay)=>{
     const fog=scene.fog;
     if(!fog)scene.fog=new T.FogExp2(opts.n>.5?0x284465:0x9dbcc7,.013);
-    renderer.render(scene,camera);scene.fog=fog;
+    renderer.render(scene,camera);scene.fog=fog;overlay?.();
   },resize(){}};
   const frame=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:2,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)});
   const half=()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
@@ -146,11 +148,11 @@ export function lens(renderer){
     quad.material=soften;renderer.setRenderTarget(dest);renderer.render(scene,camera);
   }
   const screenSun=new T.Vector3(),warm=new T.Color(),night=new T.Color();
-  function draw(stage,view,atmos,quality=true,editor=false,indoor=false,damage=0){
+  function draw(stage,view,atmos,quality=true,editor=false,indoor=false,damage=0,overlay=null){
     const {n,dusk,veil,tide,threat,storm}=atmos;
     const saved=renderer.info.autoReset;
     renderer.info.autoReset=false;renderer.info.reset();
-    renderer.setRenderTarget(frame);renderer.render(stage,view);
+    renderer.setRenderTarget(frame);renderer.render(stage,view);overlay?.();
     pass(frame,first,1.3,0,.92-.29*n);
     pass(first,second,0,1.3,-1.1);
     if(quality){

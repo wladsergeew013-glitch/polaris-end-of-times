@@ -1,3 +1,5 @@
+import {hostTraders} from './caravans.js';
+import {crossingObject} from './relics.js';
 import {belfry,bell} from './belfry.js';
 import {guide,lamppost} from './lodge.js';
 import {join,finish,fixture,newTownLights,duskLights} from './joinery.js';
@@ -71,6 +73,7 @@ function wilds(scene){
 }
 export function buildRelic(scene,p,o,screen=false){
   const barrier=screen?()=>{}:registerBarrier;
+    if(o.type==='grove'||o.type==='hull')return crossingObject(p,o,barrier);
     if(o.type==='cave'){
       const cave=node(p,0,0,-1.89);
       for(let j=0;j<11;j++){
@@ -196,7 +199,7 @@ export function buildScene(scene){
   for(let b of buildings)house(group,b);
   anvils(group);
   tower(group,0,-39,true);tower(group,13,-21,false);tower(group,-13,-21,false);
-  for(const [x,z] of [[-2.7,21],[3,12],[-3,2],[2,-7],[-2,-16],[-13,7],[20,5],[29,-2],[-25,8],[6,-24]])lantern(group,x,z,x>0?Math.PI:0);
+  for(const [x,z] of [[-2.7,21],[3,12],[-3,2],[2,-7],[-2,-16],[-13,7],[22.33,4.323],[29,-2],[-25,8],[6,-24]])lantern(group,x,z,x>0?Math.PI:0);
   for(const [x,z] of [[-10.9,7.77],[-11.3,6.91],[11,8],[17,9],[18,10],[-20,4],[25,-3],[-16.44,15.2]])goods(group,x,z);
   for(let side of [-1,1]){
     for(let j=0;j<7;j++){
@@ -232,9 +235,10 @@ export function buildScene(scene){
   ball(blades,brass,0,0,0,.383);join(blades);
   join(group);
 
+  const traders=hostTraders(scene);
   const refreshForest=growForest(scene,mask),viewDepth=season.viewDepth;
   const {river,update:flow}=makeRiver(scene);
-  const deposits={};let flame;
+  const deposits={},pacts=[];let flame;
   const items={};
   for(let o of objects){
     const p=place(scene,o.x,o.z);items[o.id]=p;
@@ -242,6 +246,7 @@ export function buildScene(scene){
     if(o.type==='door')continue;
     const update=buildRelic(scene,p,o);
     if(o.type==='ore')deposits[o.id]=update;
+    if(o.type==='grove'||o.type==='hull')pacts.push(update);
     if(o.type==='fire')flame=update;
   }
   const outer=node(scene),upgrade=node(scene);
@@ -276,6 +281,7 @@ export function buildScene(scene){
   const updateWorks=works(scene),port=harbor(scene,items),lighting=duskLights(scene);
   return {blades,items,river,viewDepth,update(s,t,n){
     refreshForest();lighting(t,n);ewe(s,t);upgrade.visible=!!s.flags.stockade;wool.visible=!!s.flags.fleece&&!s.flags.rescuedSheep;
+    traders(s);for(const repaint of pacts)repaint(s);
     updateWorks(s,t,n);flame(t);flow(s,t,n);port(s,t,n);
     for(const id in deposits)deposits[id].visible=!(id in s.taken);
   }};

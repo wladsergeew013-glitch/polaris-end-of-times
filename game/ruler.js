@@ -6,12 +6,14 @@ export function poseForMeasure(rig){
   const {body,torso,head,arms,legs,hands}=rig;
   for(const p of [rig.weapon,rig.sheathed,rig.bow,rig.backBow,rig.quiver,rig.arrow])if(p)p.visible=false;
   torso.rotation.set(0,0,0);torso.position.set(0,0,0);
+  if(rig.waist)rig.waist.rotation.set(0,0,0);
   head.rotation.set(0,0,0);
   body.rotation.set(0,0,0);body.position.set(0,.007*body.scale.y,0);
   for(let i=0;i<2;i++){
     const s=i?1:-1;
     arms[i].rotation.set(.026,0,s*.14);arms[i].joint.rotation.set(-.087,0,0);
     legs[i].rotation.set(0,s*.088,s*.041);legs[i].joint.rotation.set(0,0,0);
+    legs[i].ankle?.quaternion.identity();
     hands[i].hand.rotation.set(0,s*.114,0);
     hands[i].setGrip(false);
   }

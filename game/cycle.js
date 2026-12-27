@@ -1,3 +1,4 @@
+import {addressed} from './address.js';
 import {expireFerry,onWatch} from './ferry.js';
 // Time is measured in hours from day 1. Walking, travel and sleep all pass
 // through the same boundaries, including when a single action skips several.
@@ -8,7 +9,7 @@ export const nextHour=(clock,h)=>24*(Math.floor(clock/24)+(clock%24>=h?1:0))+h;
 export const sleepUntil=(s,h)=>nextHour(s.clock,h)+(s.flags.end==='share'&&h===0?1:0);
 export const night=t=>t%24<6||t%24>=20;
 export const firstEntry='До темноты надо найти работу и крышу над головой. У южной дороги советуют спросить Раду в «Двух щуках».';
-export function log(s,str){s.journal.unshift(str);if(s.journal.length>60)s.journal.pop()}
+export function log(s,str){s.journal.unshift(addressed(s,str));if(s.journal.length>60)s.journal.pop()}
 export const newTown=()=>({mill:'idle',deadline:0,finish:0,boards:0,stock:0,tower:0,order:'',delivery:0,huntBy:0});
 export const millNames={cleared:'Пустой двор',staffing:'Сбор артели',idle:'Вести с запада',siege:'Налёт на лесопилку',burnt:'Сгоревшая лесопилка',repairs:'Ремонт лесопилки',work:'Лесопилка работает'};
 export const goods={bow:['Ясеневый лук',2,8],charm:['Оберег из рябины',2,6]};

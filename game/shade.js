@@ -17,9 +17,10 @@ export function contactShadows(scene){
   const mesh=new T.Mesh(g,new T.MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
   scene.add(mesh);mesh.frustumCulled=false;mesh.renderOrder=-2;
   let next=0;
-  function shade(actor,r,k=1){
+  function shade(actor,r,k=1,behind=0){
     if(!actor?.visible||next>=count)return;
-    const {x,z,y}=actor.position;
+    const x=actor.position.x-behind*Math.sin(actor.rotation.y),z=actor.position.z-behind*Math.cos(actor.rotation.y);
+    const y=actor.position.y;
     if(water(x,z))return;
     const delta=Math.abs(height(x,z)-y);
     if(delta>1.15)return;
@@ -31,7 +32,7 @@ export function contactShadows(scene){
       rgba.setXYZW(index,.011,.008,.025,.64*strength*t*t);
     }
   }
-  return (s,editor,player,npcs,foes)=>{
+  return (s,editor,player,npcs,foes,herd=[])=>{
     mesh.visible=!editor;
     if(editor)return;
     next=0;
@@ -40,10 +41,16 @@ export function contactShadows(scene){
     for(const id in npcs){
       const o=npcs[id].root;if(o.visible&&nearby(o.position))shade(o,.608);
     }
+    for(const e of herd)if(e.root.visible&&nearby(e.root.position))shade(e.root,e.species==='ewe'?.66:1.081);
     foes.forEach((e,i)=>{
       if(!e.root.visible||!nearby(e.root.position))return;
       const a=s.foes[i];
-      shade(e.root,a.boss?1.54:a.kind==='beast'?a.species==='hare'?.31:.89:.643);
+      if(e.hands&&a.hp<=0){
+        const fall=Math.min(1,(s.seconds-a.died)*1.36);
+        shade(e.root,.567,.88);
+        shade(e.root,.782,.825*fall,.638*fall);
+        shade(e.root,.621,.753*fall,1.14*fall);
+      }else shade(e.root,a.boss?1.54:a.kind==='beast'?a.species==='hare'?.31:.89:.643);
     });
     g.setDrawRange(0,n*n*6*next);
     xyz.needsUpdate=rgba.needsUpdate=true;

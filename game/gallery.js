@@ -2,6 +2,7 @@ import {studio,lighting,clips} from './stage.js';
 import {models,groups,lookup} from './catalog.js';
 import {clamp} from './world.js';
 import {season} from './land.js';
+import {T} from './art.js';
 const $=id=>document.getElementById(id);
 const web=window.chrome?.webview;
 const storage={
@@ -34,7 +35,7 @@ function toggle(button,on){button.setAttribute('aria-pressed',String(!!on))}
 const pins=new Set(storage.read('pins',[]));
 const canvas=$('subject'),tile=$('paper'),display=$('display');
 const stage=studio(canvas);
-const views={frame:'Рост',bust:'По пояс',face:'Лицо',hand:'Хват',measure:'Пропорции',side:'Профиль'};
+const views={frame:'Рост',bust:'По пояс',face:'Лицо',hand:'Хват',eyes:'Первое лицо',string:'Тетива',measure:'Пропорции',side:'Профиль'};
 const lightTints={studio:['#475f75','#ffdfb4'],forge:['#6d2d26','#ffb464'],day:['#8daeb9','#f4e3ba'],night:['#293f7b','#8adde0']};
 const baseline={spin:-.4,tilt:.055,zoom:1,pan:0,heightOffset:0,mode:'frame',part:.36,action:'idle',time:0};
 let selected,view={...baseline},group='hero',list=[],pinned=false,play=true,spin=false,scale=1,light='studio',design='grid';
@@ -115,14 +116,23 @@ function renderThumbs(){
     renderThumbs();
   });
 }
+const visible=new Set();
+T.DefaultLoadingManager.onLoad=()=>{
+  // The first pass may have compiled the shader while the corresponding
+  // atlas was still decoding. Only repeat thumbnails inside the viewport.
+  previews.clear();dirty=true;
+  for(const button of visible)if(button.isConnected)tasks.add(button);
+  renderThumbs();
+};
 const lazy=new IntersectionObserver(records=>{
   for(const r of records){
-    if(r.isIntersecting)tasks.add(r.target);
-    else tasks.delete(r.target);
+    if(r.isIntersecting){tasks.add(r.target);visible.add(r.target)}
+    else{tasks.delete(r.target);visible.delete(r.target)}
   }
   renderThumbs();
 },{root:$('rows'),rootMargin:'0px 0px 96px'});
 function refreshList(){
+  visible.clear();
   catalogVersion++;lazy.disconnect();tasks.clear();
   const search=$('filter').value.toLocaleLowerCase().trim().replaceAll('ё','е');
   list=models.filter(o=>(!pinned||pins.has(o.id))&&(search?(o.name+' '+o.detail+' '+groups[o.group]).toLocaleLowerCase().replaceAll('ё','е').includes(search):pinned||o.group===group));
@@ -162,6 +172,16 @@ function step(n){
 function cameraHome(mode='frame'){
   Object.assign(view,{spin:selected.group==='arms'?-.11:-.42,tilt:selected.tilt??.041,pan:0,heightOffset:0,zoom:1,mode});
   spin=false;toggle($('auto'),false);dirty=true;mark('modes',mode);
+  toggle($('eye'),mode==='eyes');
+  $('auto').disabled=mode==='eyes';
+  if(mode==='eyes'){
+    view.spin=view.tilt=0;
+    if(view.action==='field')action('idle');
+  }
+  if(mode==='string'){
+    view.spin=1.46;view.tilt=.31;
+    if(view.action!=='bow')action('bow');
+  }
   if(mode==='measure'||mode==='side'){
     view.spin=mode==='side'?Math.PI/2:0;view.tilt=0;
     playback(false);
@@ -173,6 +193,7 @@ function cameraHome(mode='frame'){
 }
 function action(k){
   if(view.mode==='measure'||view.mode==='side')cameraHome();
+  if(view.mode==='string'&&k!=='bow'||view.mode==='eyes'&&k==='field')cameraHome();
   view.action=k;view.part=k==='bow'?.52:k==='front'?.286:k==='left'||k==='right'?.389:k==='guard'?.41:.25;
   mark('clips',k);
   $('playback').hidden=selected.map||k==='turn'&&!selected.motion;
@@ -189,6 +210,7 @@ function switchLight(id){light=id;stage.light(id);mark('lights',id);dirty=true}
 function choose(item){
   if(!item)return;
   selected=item;image=null;dimensions=null;
+  $('eye').hidden=item.group!=='hero';
   $('error').hidden=true;
   view={...baseline};cameraHome();
   updateList();
@@ -214,8 +236,12 @@ function choose(item){
       let tris=0;
       data.root.traverse(o=>{if(o.isMesh)tris+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3});
       $('measure').textContent=Math.round(tris).toLocaleString('ru-RU')+' треуг. в модели';
-      $('framing').hidden=!data.rig?.hands;
-      if(data.rig?.hands)for(const [id,title] of Object.entries(views))makeButton($('modes'),title,id,cameraHome,view.mode);
+      $('framing').hidden=!data.rig?.hands&&!data.rig?.wild;
+      if(data.rig?.hands||data.rig?.wild)for(const [id,title] of Object.entries(views)){
+        if(data.rig.wild&&!['frame','face'].includes(id))continue;
+        if(!data.hero&&['eyes','string'].includes(id))continue;
+        makeButton($('modes'),title,id,cameraHome,view.mode);
+      }
       $('poses').hidden=item.clips.length<=1;
       for(const key of item.clips)makeButton($('clips'),clips[key][0],key,k=>{action(k);playback(true)});
       action(item.action||item.clips[0]);
@@ -241,7 +267,7 @@ function render(t){
         }
         if(spin)view.spin+=dt*.62;
         stage.draw(view);
-        setText('angle',Math.round((view.spin*180/Math.PI%360+360)%360)+'°');
+        setText('angle',view.mode==='eyes'?clips[view.action][0]:Math.round((view.spin*180/Math.PI%360+360)%360)+'°');
         setText('scale',Math.round(view.zoom*100)+' %');
         $('time').value=String(Math.round(view.part*1000));
         setText('seconds',(view.part*clips[view.action][1]).toFixed(2).replace('.',',')+' с');
@@ -262,7 +288,7 @@ function zoom(f){view.zoom=clamp(view.zoom*f,.32,selected.map?28:6);dirty=true}
 function focus(){document.body.classList.toggle('focus');dirty=true}
 function saveShot(){
   if(!selected||$('capture').disabled)return;
-  const desc=[selected.name,selected.map?selected.detail:view.mode==='measure'||view.mode==='side'?views[view.mode]:clips[view.action][0],!selected.map?lighting[light][0]:null].filter(Boolean).join(' · ');
+  const desc=[selected.name,selected.map?selected.detail:views[view.mode],!selected.map&&!['measure','side'].includes(view.mode)?clips[view.action][0]:null,!selected.map?lighting[light][0]:null].filter(Boolean).join(' · ');
   const info={id:selected.id,label:desc,light,design,view:{...view},stamp:new Date().toISOString()};
   if(!selected.map)stage.draw(view);
   const png=(selected.map?tile:canvas).toDataURL('image/png');
@@ -286,6 +312,7 @@ function restore(rec){
   const data=rec.info,item=lookup(data.id);if(!item)return notify('Этой работы больше нет в каталоге');
   $('notes').close();category(item.group);choose(item);
   Object.assign(view,data.view);
+  toggle($('eye'),view.mode==='eyes');$('auto').disabled=view.mode==='eyes';
   switchLight(data.light);design=data.design;mark('background',design);
   mark('clips',view.action);mark('modes',view.mode);spin=false;playback(false);dirty=true;
 }
@@ -324,6 +351,7 @@ $('star').onclick=()=>{
 };
 $('pins').onclick=()=>{pinned=!pinned;$('filter').value='';refreshList()};
 $('play').onclick=()=>playback(!play);
+$('eye').onclick=()=>{if(selected.group==='hero')cameraHome(view.mode==='eyes'?'frame':'eyes')};
 $('auto').onclick=()=>{spin=!spin;toggle($('auto'),spin)};
 $('more').onclick=()=>zoom(1.25);
 $('less').onclick=()=>zoom(.8);
@@ -358,7 +386,12 @@ display.onpointermove=e=>{
     view.pan=clamp(view.pan+dx*factor,-16,16);
     view.heightOffset=clamp(view.heightOffset-dy*factor,-16,16);
   }else{
-    view.spin+=dx*.0091;view.tilt=clamp(view.tilt+dy*.0071,-1.47,1.47);
+    if(view.mode==='eyes'){
+      view.spin=clamp(view.spin-dx*.0028/view.zoom,-1.14,1.14);
+      view.tilt=clamp(view.tilt+dy*.0028/view.zoom,-1.19,1.19);
+    }else{
+      view.spin+=dx*.0091;view.tilt=clamp(view.tilt+dy*.0071,-1.47,1.47);
+    }
   }
   dirty=true;
 };
@@ -373,7 +406,7 @@ addEventListener('keydown',e=>{
   if(e.target.matches('input:not([type=range]),textarea,select'))return;
   const menu={
     Space:()=>{if(!selected.map)playback(!play)},ArrowLeft:()=>seek(-1/60),ArrowRight:()=>seek(1/60),
-    KeyF:focus,ArrowUp:()=>step(-1),ArrowDown:()=>step(1),Home:()=>cameraHome(),KeyP:saveShot,
+    KeyF:focus,KeyV:()=>$('eye').click(),ArrowUp:()=>step(-1),ArrowDown:()=>step(1),Home:()=>cameraHome(),KeyP:saveShot,
     Slash:()=>$('filter').focus(),F11:()=>{if(web)send({cmd:'fullscreen'});else if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}
   };
   if(!menu[e.code]||e.ctrlKey||e.altKey||e.metaKey)return;

@@ -3,11 +3,14 @@
 import * as T from './vendor/three.module.min.js';
 import {ground,riverZ,road,buildings,clamp} from './world.js';
 
-const images=new Map();
+const images=new Map(),pending=new Set();
+export function painting(){return pending.size>0}
 export function atlas(name){
   if(images.has(name))return images.get(name);
   // Node pose tests use the same material graph without a browser image loader.
-  const texture=typeof document==='undefined'?new T.Texture():new T.TextureLoader().load('./paint/'+name+'.png');
+  const done=()=>pending.delete(name);
+  if(typeof document!=='undefined')pending.add(name);
+  const texture=typeof document==='undefined'?new T.Texture():new T.TextureLoader().load('./paint/'+name+'.png',done,undefined,done);
   texture.colorSpace=T.SRGBColorSpace;
   texture.anisotropy=4;
   images.set(name,texture);

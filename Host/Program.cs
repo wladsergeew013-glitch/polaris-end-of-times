@@ -37,7 +37,6 @@ internal sealed class GameWindow : Form
     readonly Gallery gallery;
     readonly WebView2 web=new(){Dock=DockStyle.Fill};
     readonly Saves saves;
-    readonly Speech speech=new();
     readonly string data;
     readonly bool test;
     readonly bool exitTest=Environment.GetCommandLineArgs().Any(a=>a is "--smoke-exit" or "--smoke-discard");
@@ -59,7 +58,6 @@ internal sealed class GameWindow : Form
         var bounds=Screen.PrimaryScreen!.WorkingArea;
         ClientSize=new Size(Math.Min(1440,bounds.Width-64),Math.Min(900,bounds.Height-96));
         Controls.Add(web);
-        FormClosed+=(_,_)=>speech.Dispose();
         Shown+=Open;
         FormClosing+=(_,e)=>{
             if (studio || !ready || closing || e.CloseReason!=CloseReason.UserClosing) return;
@@ -95,6 +93,7 @@ internal sealed class GameWindow : Form
             var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(data,"WebView"));
             await web.EnsureCoreWebView2Async(env);
             var view=web.CoreWebView2;
+            view.IsMuted=test;
             view.Settings.AreDevToolsEnabled=false;
             view.Settings.AreBrowserAcceleratorKeysEnabled=false;
             view.Settings.AreDefaultContextMenusEnabled=false;
@@ -275,7 +274,22 @@ internal sealed class GameWindow : Form
             File.WriteAllText(Path.Combine(data,"poses-ok.txt"),"Editor, stance, sides, guard, lunge, bow, portrait, body, human");
             closing=true;Close();return;
         }
-        var localSpeech=speech.Speak("Кто у переправы?",true,0,true)&&speech.Speak("Пора к огню.",false,0,true);
+        await web.ExecuteScriptAsync("""
+          (async()=>{
+            const ctx=new OfflineAudioContext(1,48000,48000);
+            const {decode}=await import('./local-audio.js');
+            try{
+              const v=await decode(ctx,'ru/rada');
+              const m=await decode(ctx,'hearth');
+              window.soundsDecoded=v.duration>100&&m.duration>54;
+            }catch(e){window.audioError=e.message}
+          })()
+          """);
+        for(int i=0;i<60;i++){
+            if(await web.ExecuteScriptAsync("!!(window.soundsDecoded||window.audioError)")=="true")break;
+            await Task.Delay(150);
+        }
+        await Check(true,"window.soundsDecoded","Local audio "+await web.ExecuteScriptAsync("window.audioError"));
         await Shot("editor");
         await web.ExecuteScriptAsync("document.querySelector('#start').click()");
         await Task.Delay(700);await Shot("prologue");
@@ -335,7 +349,7 @@ internal sealed class GameWindow : Form
                 throw new Exception("Equipment missing");
             await Shot("gear");
         }
-        var tested="Speech "+localSpeech+" • WebView • editor • game • slots • roll • map • town • contacts • travel • quick save • load";
+        var tested="Local speech + music • WebView • editor • game • slots • roll • map • town • contacts • travel • quick save • load";
         foreach(var name in new[]{"signpost","room","cave","flour","cache","weaver","flock","archer","smith","inn","post","coming","ferry","boarders","clinic","ore","north","pass","wolves","fight","mill","burnt","tower","night","dream","choice"}){
             var sample=Path.Combine(data,name+".json");
             if(!File.Exists(sample))continue;
@@ -486,14 +500,6 @@ internal sealed class GameWindow : Form
                 case "gallery" when !test:
                     Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--gallery"){UseShellExecute=false,WorkingDirectory=AppContext.BaseDirectory});break;
                 case "list":ready=true; Reply(new {cmd="list",entries=saves.List(),folder=saves.Folder,preview=false,manualOnly=!test||exitTest}); break;
-                case "voice":
-                    if(!test){
-                        var line=msg.GetProperty("line").GetString()??"";
-                        if(!speech.Speak(line,msg.GetProperty("low").GetBoolean(),msg.GetProperty("rate").GetInt32()))
-                            Reply(new {cmd="silent"});
-                    }
-                    break;
-                case "hush":speech.Stop();break;
                 case "save":
                     int slot=msg.GetProperty("slot").GetInt32();
                     var state=msg.GetProperty("state");

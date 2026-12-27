@@ -1,3 +1,4 @@
+import {stride} from './footwork.js';
 // The order matches the fifteen house plots in the village plan.
 export const homes=[
  ['Рада','Трактир «Две щуки»','В долговой книге Яр каждый вечер заказывает ужин на двоих. Последняя запись сделана завтрашним числом.','За кадкой выцарапаны два коротких штриха. Ниже детская рука нарисовала лодку, полную звёзд.'],
@@ -56,5 +57,6 @@ export function moveInside(s,p,dt){
     !(Math.abs(u+.59)<1.46&&Math.abs(v+2.09)<.84)&&!(u>1.82&&v<-.8)&&!(u< -2.04&&Math.abs(v)<1.73);
   if(free(x+p.x*scale,z))r.x+=p.x*scale;
   if(free(r.x,z+p.z*scale))r.z+=p.z*scale;
+  stride(s,r.x-x,r.z-z,dt);
   const d=Math.hypot(r.x-x,r.z-z);s.odometer=(s.odometer||0)+d;return d;
 }

@@ -42,19 +42,20 @@ test('editor and runtime share continuous, finite grip poses and nocked bow geom
       for(let j=0;j<=90;j++){
         rig.animate(j/100,.0,0,{mode:'blade',strike:{...clip,side,t:j*clip.duration/90,from:1}});
         rig.root.updateMatrixWorld(true);
-        assert.equal(rig.hands[0].closed.visible,true);
+        assert.equal(rig.hands[0].hold,'sword');
+        assert.ok(rig.hands[0].mesh.isSkinnedMesh&&rig.hands[0].bones.length===26);
         rig.hands[0].socket.getWorldPosition(p);rig.weapon.getWorldPosition(q);
         assert.ok(p.distanceTo(q)<1e-6&&p.length()<2.4);
         if(prev)assert.ok(prev.distanceTo(p)<.12,side+' discontinuity');
         prev=p.clone();
       }
     }
-    rig.animate(1,0,0,{sheathed:true,mode:'blade'});assert.ok(rig.sheathed.visible&&!rig.weapon.visible&&!rig.hands[0].closed.visible);
+    rig.animate(1,0,0,{sheathed:true,mode:'blade'});assert.ok(rig.sheathed.visible&&!rig.weapon.visible&&rig.hands[0].hold==='loose');
     for(const pitch of [-.6,0,.4])for(const charge of [.24,.76,1]){
       rig.animate(2,0,0,{mode:'bow',charge,aiming:true,pitch,flags:{bow:true}});rig.root.updateMatrixWorld(true);
       const nock=rig.bow.localToWorld(p.fromBufferAttribute(rig.string.geometry.attributes.position,1));
       assert.ok(nock.distanceTo(rig.hands[0].socket.getWorldPosition(q))<1e-5);
-      assert.ok(rig.arrow.visible&&rig.hands[1].closed.visible);
+      assert.ok(rig.arrow.visible&&rig.hands[1].hold==='bow'&&rig.hands[0].hold==='string');
     }
     rig.animate(1,0,0,{motion:{kind:'roll',duration:.62,t:.31}});
     assert.ok(Math.abs(rig.body.rotation.x-Math.PI)<.005&&Math.abs(rig.body.rotation.z)<.4);

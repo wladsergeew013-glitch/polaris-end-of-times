@@ -428,6 +428,9 @@ export function growForest(scene,mask){
   // Keep the ford and the return path from the broken fence clear. Check
   // the actual trunk and boulder sizes without reseeding the forest.
   function onPath(x,z,r){
+    if(x> -23-r&&x< -6+r&&z>23-r&&z<32+r)return true;
+    if((x+66)**2+(z-88)**2<(r+6.826)**2)return true;
+    if((x-105)**2+(z-9.6)**2<(r+5.73)**2)return true;
     if(Math.abs(x-6)<r+1.23&&z< -5&&z> -19.5)return true;
     if(x< -3||x>26||z<20||z>55)return false;
     for(let i=1;i<homeTrail.length;i++){

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'">
 <title>Полярис. Конец времён • Тайна колокола</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -35,7 +35,7 @@
 <canvas id="view"></canvas><div id="vignette"></div>
 <div id="loading"><svg><use href="#bell"/></svg><h1>Полярис. Конец времён</h1><p>Открываем дорогу в Заводь…</p></div>
 <div id="editor" hidden></div>
-<div id="hud" hidden><div id="reticle" hidden></div><div id="labels"></div><div id="status"></div><div id="compassBar"></div><div id="quest"></div><div id="interact"></div><div id="actions"></div><div id="tip"></div><div id="damage"></div></div>
+<div id="hud" hidden><div id="reticle" hidden></div><div id="labels"></div><div id="status"></div><div id="compassBar"></div><div id="quest"></div><div id="interact"></div><div id="speechText" role="status" hidden></div><div id="actions"></div><div id="tip"></div><div id="damage"></div></div>
 <div id="modal" hidden></div><div id="toast"></div><div id="saveMark"></div>
 <script type="module" src="main.js"></script>
 </body></html>

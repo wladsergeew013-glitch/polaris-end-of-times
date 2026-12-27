@@ -7,6 +7,18 @@ const records={
   // centre X, eye line, half IPD, nose base, mouth, chin, iris, shape.
   // Shape slots are jaw width, cheek projection, nose length and width,
   // brow weight, chin length, orbit slant and pupil separation (mm).
+  folk1:['stead',328,211,100.5,351,438,582,0x687a42,[-3,-2,4,-1.2,0,2,.8,.2]],
+  folk3:['stead',946,213,101,346,432,579,0x824925,[-1,3,2,-1.6,-1.9,-1,-.5,2.1]],
+  mira:['stead',327,849,103.5,991,1079,1221,0x667772,[1,4,-6,1.3,1.6,-1,-1.2,1.8]],
+  dora:['stead',954,847,103,986,1073,1218,0x654730,[8,5,-1,1.8,1,1,1.1,-.9]],
+  gateWest:['arden',323,196,101,335,418,589,0x52311e,[4,3,2,1.6,-1,-4,.2,.6]],
+  ruan:['arden',951,196,100,344,426,591,0x4a749a,[2,6,3,-.7,1,2,-.3,1]],
+  dan:['arden',327,820,105,980,1064,1207,0x74764c,[-3,-2,3,-1.7,2,3,.3,-1.7]],
+  raider:['arden',951,813,104,966,1059,1200,0x483120,[2,-1,-3,1,2.4,-3,.5,2]],
+  worker:['dales',318,209,105.5,336,419,603,0x557c95,[6,3,-3,4,0,-1,.3,1]],
+  torr:['dales',951,206,108,344,430,611,0x7d4924,[10,6,-3,5,4,0,-1,1.8]],
+  ost:['dales',315,821,104,998,1070,1218,0x667056,[-3,5,3,-1,3,1,1,-.4]],
+  loth:['dales',949,830,106,980,1070,1212,0x667635,[-3,4,1,-.7,1,2,-.3,1.1]],
   ursa:['barrow',320,235,97,354,443,580,0xa27925,[6,8,-4,4,4,4,1.3,1]],
   draugr:['barrow',945,228,103,357,446,581,0xace0e7,[-3,-7,4,-.9,5,3,-2,.4]],
   drowned:['barrow',321,872,94,1000,1085,1206,0x7abcd3,[-7,-6,3,-1,2,-1,-1,1]],
@@ -42,27 +54,18 @@ export const faceOptions=[
   ['Странник','Молодой','Мореход','Ратник','Мастер','Старейшина'],
   ['Странница','Веснушки','Лето','Ратница','Северянка','Старшая']
 ];
-// Reusing a plate never implies reusing the bone structure. A named
-// character retains the same features in every location and camera.
-const extras={
-  guard:['vlas'],folk1:['yar',-4,-2,5,-1,0,2,.8,.2],folk3:['yar',-6,1,2,-1.6,-1.9,-1,-.5,2.3],
-  gateWest:['oarsman',4,3,2,1.6,-1,-4,.2,.6],gateEast:['taya'],herder:['asya'],ruan:['oarsman'],
-  mira:['vera',4,1,-4,1.3,1.6,-1,-1.2,1.8],dan:['vlas',-6,-4,2,-1.7,0,4,.3,-1.7],
-  dora:['veya',0,-2,5,-1.4,0,1,1.7,-.9],worker:['bren',-3,1,-2,-1,-1,-4,.5,-2],
-  torr:['sava',5,4,-5,3,3,-2,-2.5,2.6],loth:['elen',4,-1,1,.3,2,-1,-.3,.8],
-  ost:['farmer',-6,1,-3,-1,0,1,-.6,.4],raider:['oarsman',2,-1,-3,1,1.5,-3,.5,2]
-};
+const names={guard:'vlas',gateEast:'taya',herder:'asya'};
 const u=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
 const ease=(v,a,b)=>{v=u(v,a,b);return v*v*(3-2*v)};
 const bell=(v,x,w)=>Math.exp(-(((v-x)/w)**2));
 function lookup(h,race){
   const k=h.visage||h.id;
-  const alt=extras[k];
+  const renamed=names[k];
   const preset=faces[+!!h.body][h.features||0];
   const fallback=race==='orc'?'reaver':race==='dwarf'?h.body?'veya':'bren':
     race==='elf'?h.body?'alva':'elen':h.raider?'oarsman':preset;
-  const pick=alt?.[0]||(records[k]?k:fallback);
-  return {key:pick,record:records[pick]||records[h.body?'saga':'ren'],alt};
+  const pick=renamed||(records[k]?k:fallback);
+  return {key:pick,record:records[pick]||records[h.body?'saga':'ren']};
 }
 function vertexAt(keys,y){
   let j=0;
@@ -88,10 +91,9 @@ function surface(sex,record){
   };
 }
 export function shapeFace(head,h,race){
-  const {key,record,alt}=lookup(h,race);
+  const {key,record}=lookup(h,race);
   const [sheet,,,,,,,iris,values]=record;
-  const m=values.map((v,i)=>v+(alt?.[i+1]||0));
-  const [jaw,cheek,length,nose,brow,chinDrop,tilt,spacing]=m;
+  const [jaw,cheek,length,nose,brow,chinDrop,tilt,spacing]=values;
   const g=head.geometry,{position:p,uv,grain,color}=g.attributes;
   const eyes=new T.Color(h.iris||iris);
   const soft=!!h.body,elf=race==='elf',orc=race==='orc';

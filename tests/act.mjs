@@ -281,7 +281,7 @@ test('swim without a quest, roll, armoured step and jump are separate movements'
   assert.ok(wet&&s.z< -15&&!water(s.x,s.z));
   const dir={x:0,z:-1};
   for(let kind of ['roll','step','jump']){
-    s.flags.armor=kind==='step';assert.ok(evade(s,dir,kind==='jump'));
+    s.flags.armor=kind==='step';assert.ok(evade(s,dir,kind==='jump',kind==='roll'));
     assert.equal(s.motion.kind,kind);
     for(let i=0;i<41;i++)tick(s,.02,{x:0,z:0},noop);
     assert.ok(!s.motion);

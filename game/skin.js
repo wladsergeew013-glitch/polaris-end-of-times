@@ -117,6 +117,10 @@ function skin(key){
           specLight+=vec3(.035,.087,.134)*(1.-smoothstep(.25,1.27,r));
         }
         moist=.411;layer=.0;
+      }else if(region>16.5){
+        float hush=clamp(1.05-15.*abs(point.x),.37,1.);
+        diffuseColor.rgb*=region>17.5?.206*hush:.122;
+        moist=.81;layer=0.;
       }else if(rim>.5){
         diffuseColor.rgb*=.79;moist=.45;layer=.0;
       }else{
@@ -171,7 +175,7 @@ function fibres(){
       diffuseColor.rgb*=fibre;
       float tip=1.-smoothstep(.0,.243,vMapUv.y);
       float root=1.-smoothstep(.012,.139,1.-vMapUv.y);
-      float feather=smoothstep(.015,.227,1.-vMapUv.y+silkNoise*.137)*smoothstep(.0,.16,vMapUv.y);
+      float feather=smoothstep(.071,.23,1.-vMapUv.y+silkNoise*.108)*smoothstep(.0,.16,vMapUv.y);
       float sideLocal=fract(vMapUv.x*3.35);
       float spaced=smoothstep(.017,.167,sideLocal)*smoothstep(.0,.136,1.-sideLocal);
       feather*=.81+spaced*.19;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {T} from '../game/art.js';
 import {person} from '../game/figures.js';
 import {residentMotion} from '../game/crafts.js';
-import {trade,stations,lift,beat,isWorking} from '../game/routines.js';
+import {trade,stations,smiths,sawTable,lift,beat,isWorking} from '../game/routines.js';
 
 function resident(id){
   const dwarf=!!stations[id];
@@ -14,8 +14,9 @@ function resident(id){
     animate(time,dt,actor,party,state);
     model.root.updateMatrixWorld(true);
   };
-  const hand=i=>model.arms[i].grip.localToWorld(new T.Vector3(0,-.612,.096));
-  const prop=model.arms[0].grip.children[0];
+  const hand=i=>model.hands[i].socket.getWorldPosition(new T.Vector3());
+  const prop=animate.prop;
+  if(prop)assert.equal(prop.parent,model.hands[0].socket);
   return {actor,frame,hand,prop,model};
 }
 test('villagers do not pump both arms while teaching, carrying or standing watch',()=>{
@@ -55,7 +56,7 @@ test('a carried basket stays upright and villagers stop work when interrupted',(
   actor.activity=trade.rada;actor.moving=1.5;assert.ok(!isWorking('rada',actor));
 });
 test('blacksmiths make two audible contacts with the anvil, rest, and leave the tool behind',()=>{
-  for(const [id,[x,z]] of Object.entries(stations)){
+  for(const [id,[x,z]] of Object.entries(smiths)){
     const {actor,frame,prop}=resident(id);
     let last=beat(id,0),hits=0,rest=0;
     for(let i=1;i<=580;i++){
@@ -72,6 +73,22 @@ test('blacksmiths make two audible contacts with the anvil, rest, and leave the 
     assert.equal(hits,2);assert.ok(rest>300);
     actor.x=x+1;actor.z=z;frame(7,1);assert.ok(!prop.visible);
   }
+});
+test('the saw runs through the kerf, with the other hand clear and holding the peg',()=>{
+  const {actor,frame,prop,hand}=resident('worker'),{line,slot,top}=sawTable;
+  const peg=new T.Vector3(.198,top+.062,.485);
+  let minZ=Infinity,maxZ=-Infinity;
+  for(let i=0;i<350;i++){
+    frame(i/30,i?1/30:1);
+    const a=prop.localToWorld(new T.Vector3(0,-.114,.134)),b=prop.localToWorld(new T.Vector3(0,-.098,.646));
+    assert.ok(a.z<line-.077&&b.z>line+.077);
+    minZ=Math.min(minZ,a.z);maxZ=Math.max(maxZ,a.z);
+    const cut=a.lerp(b,(line-a.z)/(b.z-a.z));
+    assert.ok(Math.abs(cut.x-slot)<.0025&&Math.abs(cut.y-top+.028)<.009);
+    assert.ok(peg.distanceTo(hand(1))<.003);
+  }
+  assert.ok(maxZ-minZ>.21);
+  actor.z-=1;frame(16,1);assert.ok(!prop.visible);
 });
 test('equal-length names no longer put neighbours on the same breathing and gaze cycle',()=>{
   const left=resident('lina'),right=resident('rada');

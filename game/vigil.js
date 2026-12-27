@@ -1,3 +1,4 @@
+import {addressed} from './address.js';
 import {secured} from './letter.js';
 import {dream,log,disturb,atFlame} from './cycle.js';
 import {gainExperience,relate} from './life.js';
@@ -110,7 +111,7 @@ export function stepVigil(s,dt,fx){
     }
     s.dream=null;s.nextWhisper=s.seconds+40;
     const note=memory+(won?' Получено 75 опыта.':secured(f)?' Влас сменил замок. Лазутчики до Заводи не дошли.':' У северной дороги в Заводи замечены двое лазутчиков.')+' Я сжимаю шершавый канат колокола. Под ногтями всё ещё снег.';
-    log(s,note);return note;
+    log(s,note);return addressed(s,note);
   }
   d.remaining=Math.max(0,d.remaining-dt);
   if(!d.whispered&&d.remaining<=14){d.whispered=true;fx('lull')}

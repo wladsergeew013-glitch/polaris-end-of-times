@@ -1,3 +1,4 @@
+import {requests,pactTitle,pactGoal,opportunity,conclusion} from './pacts.js';
 import {goodsList,recipes,resultName,missing} from './trades.js';
 import {mailGoal,secured,trespass,threats} from './letter.js';
 import {oathGoal,passes,post,glass,watchLine,watchPrompt} from './vigil.js';
@@ -21,7 +22,7 @@ export const headings=(small,big)=>'<div class="row split"><div><div class="eyeb
 export const time=hour;
 export const bar=(n,cls='')=>'<div class="bar '+cls+'"><i style="width:'+n+'%"></i></div>';
 export const defaults={name:'Рен',skin:0,hair:1,body:0,style:0,cloth:0,features:0,face:0,race:0};
-const options={body:['Пол','Мужчина','Женщина'],features:['Лицо',...faceOptions[0]],face:['Приметы','Нет','Шрам','Борода'],style:['Причёска','Ветер','Длинные','Узел']};
+const options={body:['Пол','Мужчина','Женщина'],features:['Лицо',...faceOptions[0]],face:['Приметы','Нет','Шрам','Борода'],style:['Причёска','Ветер','Длинные','Узел','Короткие','Волны','Косы']};
 const palette={skin:['Тон кожи',skins],hair:['Волосы',hairs],cloth:['Цвет одежды',cloths]};
 export function editorHTML(h,latest,preview=true){
   const field=(title,value)=>'<div class="field"><span>'+title+'</span><div class="value">'+value+'</div></div>';
@@ -51,6 +52,7 @@ export function changeHero(h,key){
   if(h.body&&h.face===2)h.face=k==='prev'&&v==='face'?1:0;
 }
 export function guide(s,track){
+  const pact=pactGoal(s,track);if(pact)return pact;
   if(!track&&s.flags.onRoad)return ['Старый тракт',postHere(s)?'Нажмите E и выберите Заводь':'Дойдите до путевого столба на развилке','passage'];
   if(track==='mail'){
     const letter=mailGoal(s);
@@ -86,6 +88,8 @@ export function guide(s,track){
 }
 
 export function requestMark(s,id){
+  if(Object.hasOwn(requests,id))return opportunity(s,id);
+  if(id==='ost'&&s.flags.leshy==='done'&&s.flags.grovePact&&!s.flags.caravanBoots)return '?';
   const f=s.flags;
   switch(id){
     case 'rada':return !f.start?'!':(f.book&&!f.mother||f.exposed&&!f.grain)?'?':'';
@@ -107,6 +111,10 @@ export function requestMark(s,id){
   }
 }
 function noteFor(s,k){
+  if(Object.hasOwn(requests,k)){
+    const who=requests[k];
+    return s.flags[who]==='done'?conclusion(s,who):pactGoal(s,who)?.[1];
+  }
   const f=s.flags;
   if(k==='herder')return f.flockDone?'Снежка вернулась к стаду':f.rescuedSheep?'Ждёт вестей о Снежке':f.flock?'Ищет овцу за южными воротами':'Пропала овца';
   if(k==='folk1')return f.bowFromMart?'Заказ выполнен':f.huntLost?'Уехал на заставу':f.hunt?f.den?'Ждёт печать':'Ищет пропавшую муку':'Предлагает заказ';
@@ -256,6 +264,7 @@ function errands(s,track){
   if(f.vigil)html+=task('','Вахта под Полярисом',f.comrade?'Гончарный двор выстоял. Можете взять Руана постоянным спутником.':secured(f)?'За стеной погасли окна. В Заводи новый замок выдержал.':'Дозор пропустил мёртвых. В Гончарном дворе темно.',true);
   if(s.ferry.phase!=='idle')html+=task('ferry','Паром без рулевого',ferryNote(s),f.tagRead||s.party.ruta);
   html+=task('sawmill',millNames[t.mill],desc[t.mill]);
+  for(const k of ['leshy','vodyanoy'])if(f[k])html+=task(k,pactTitle(k),f[k]==='done'?conclusion(s,k):pactGoal(s,k)[1],f[k]==='done');
   if(f.flock)html+=task('flock','Тихий бубенец',f.flockDone?'Овца вернулась домой.':guide(s,'flock')[1],f.flockDone);
   if(f.huntLost)html+=task('','Март уехал','Срок истёк. Еда подорожала. Лук можно заказать у Доры.',true);
   else if(!f.bowFromMart)html+=task('hunt','Сухой утопленник',t.huntBy?'До отъезда Марта '+remaining(s,t.huntBy)+'. Успейте вернуть ему печать.':'Март обещает лук. После принятия заказа у вас двое суток.');
@@ -301,7 +310,7 @@ function bag(s,chosen,filter){
     '<p>Здоровье　'+Math.ceil(s.hp)+' / 100</p>'+bar(s.hp)+'<p>Силы　'+Math.ceil(s.energy)+' / '+stamina(s)+'</p>'+bar(s.energy*100/stamina(s),'energy')+
     '<p>Уровень '+xpLevel(s)+'　·　Опыт '+s.xp%100+' / 100</p><div class="wallet">'+icon('coin')+' '+s.coins+' мон.</div></div>'+
     '<canvas width="380" height="492" data-actor="player"></canvas><div><div class="eyebrow">Выбрано</div><h3>'+icon(picked[1])+'　'+label(picked)+'</h3>'+
-    '<p>'+(f.armor?'Доспех Заводи · короткий уход':'Поношенная рубаха · кувырок')+'</p>'+
+    '<p>'+(f.armor?'Доспех Заводи · тяжёлый':'Поношенная рубаха · лёгкая')+'</p>'+
     button('use-'+picked[0],picked[0]==='potion'?'Выпить':picked[0]==='ward'?'Применить':'Взять в руки','primary')+
     '<p><small>Защита и инструменты используются автоматически. Рецепты во вкладке «Ремесло».</small></p></div></div>'+
     '<div class="tabs categories">'+Object.entries({all:'Всё',gear:'Снаряжение',magic:'Магия',potions:'Зелья',raw:'Материалы',tools:'Инструменты',quest:'Задания'}).map(([k,v])=>button('cat-'+k,v,k===filter?'selected':'')).join('')+'</div>'+

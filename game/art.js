@@ -43,7 +43,7 @@ export function bake(root,shadow=true,finish=null){
   if(!root.children.length)return;
   root.updateWorldMatrix(true,true);
   const world=new T.Matrix4().copy(root.matrixWorld).invert(),v=new T.Vector3(),m=new T.Matrix4();
-  let length=0;root.traverse(o=>{if(o.isMesh)length+=o.geometry.attributes.position.count*3});
+  let length=0;root.traverse(o=>{if(o.isMesh)length+=(o.geometry.index?.count??o.geometry.attributes.position.count)*3});
   const pos=new Float32Array(length),colors=new Float32Array(length);
   const grain=finish?new Float32Array(length):null;
   let i=0;
@@ -51,7 +51,11 @@ export function bake(root,shadow=true,finish=null){
     if(!o.isMesh)return;
     const attr=o.geometry.attributes.position,cc=o.geometry.attributes.color,c=o.material.color;m.multiplyMatrices(world,o.matrixWorld);
     const write=finish?.map(o,grain);
-    for(let k=0;k<attr.count;k++){
+    // Indexed primitives such as a buckle ring must contribute one
+    // vertex per triangle corner before we concatenate triangle lists.
+    const index=o.geometry.index;
+    for(let j=0,count=index?.count??attr.count;j<count;j++){
+      const k=index?index.getX(j):j;
       if(write)write(k,i);
       v.fromBufferAttribute(attr,k).applyMatrix4(m);v.toArray(pos,i);
       if(cc){colors[i]=cc.getX(k);colors[i+1]=cc.getY(k);colors[i+2]=cc.getZ(k)}
@@ -64,51 +68,8 @@ export function bake(root,shadow=true,finish=null){
   if(grain)g.setAttribute("joinery",new T.BufferAttribute(grain,3));
   root.clear();const result=new T.Mesh(g,finish?.material||solid);result.castShadow=shadow;result.receiveShadow=true;result.userData.single=true;root.add(result);
 }
-export function dispose(root){root.traverse(o=>{if(o.userData.single)o.geometry.dispose();if(o.skeleton)o.skeleton.dispose()});root.removeFromParent()}
+export function dispose(root){root.traverse(o=>{if(o.userData.single)o.geometry.dispose();if(o.userData.privateMaterial){o.material.dispose();o.customDepthMaterial?.dispose()}if(o.skeleton)o.skeleton.dispose()});root.removeFromParent()}
 export const skins=[0xe0aa84,0xbd8164,0x8c533a,0x57372c,0xbd8b79,0xb99a74];
 export const hairs=[0x462e25,0x70381f,0xaf7944,0xe2cca0,0x282424,0x908679];
 export const cloths=[0x295a83,0x2d6851,0x8d3f32,0x60475f,0x444557,0xb77936];
 export const brass=0xe6a348,edge=0xffd685,iron=0x465269,steel=0x8195a9,ink=0x242034,hide=0x5c3027,leather=0x8e482c;
-const bone=0xeee0be;
-// Humanoids use the smooth profiled meshes in figures.js.
-export function beast(parent,boss=false){
-  const root=node(parent),body=node(root),legs=[],fur=boss?0x332847:0x923b28;
-  if(boss){
-    for(let j=0;j<4;j++)cyl(body,j%2?0x332442:0x443355,0,.47+j*.33,0,.47+j*.05,.87-j*.095,.85,7);
-    ball(body,ink,0,2.1,0,.48,.58,.44,1);
-    for(const i of [-1,1]){
-      bar(body,brass,[i*.31,2.25,0],[i*.75,2.73,0],.15,.077);
-      bar(body,edge,[i*.75,2.73,0],[i*.55,3.21,.06],.08,.007);
-      bar(body,0xff6a45,[i*.07,2.09,.433],[i*.31,2.2,.36],.053,.019);
-      ball(body,iron,i*.72,1.79,0,.44,.318,.47,1);
-      cyl(body,brass,i*.72,1.68,0,.411,.483,.124);
-      bar(body,ink,[i*.82,1.7,0],[i*.99,.88,.36],.25,.18);
-      ball(body,brass,i*.99,.81,.38,.225,.249,.225);
-      for(let j=0;j<4;j++)bar(body,0x59516c,[i*.53,1.85,-.13],[i*(1.15+j*.31),2.52-j*.35,-.67],.27,.018);
-    }
-    for(let j=0;j<4;j++)ball(body,j%2?0xff8a30:brass,0,1.64-j*.28,.617,.14,.181,.113);
-  }else{
-    ball(body,fur,0,.692,0,.474,.49,.931,1);
-    ball(body,0xcf672a,0,.978,.49,.59,.65,.56,1);
-    ball(body,fur,0,.926,.858,.415,.445,.459,1);
-    ball(body,hide,0,.791,1.183,.289,.214,.298,1);
-    for(let i of [-1,1]){
-      bar(body,fur,[i*.231,1.133,.809],[i*.352,1.559,.69],.178,.02);
-      ball(body,0xffce39,i*.212,1.009,1.214,.062,.046,.033);
-      bar(body,bone,[i*.177,.7,1.29],[i*.28,.981,1.446],.06,.006);
-      for(let j of [-1,1]){
-        let leg=node(root,i*.241,.56,j*.491);legs.push(leg);
-        cyl(leg,hide,0,-.232,0,.149,.106,.553);
-        ball(leg,ink,0,-.476,.05,.127,.106,.18);bake(leg);
-      }
-    }
-    bar(body,fur,[0,.725,-.749],[0,.97,-1.208],.142,.055);
-  }
-  bake(body);
-  return {root,animate(t,run,attack,s={}){
-    const phi=(s.odometer??t*2)*4.1,f=s.strike?Math.sin(Math.PI*s.strike.t/s.strike.duration):0;
-    body.position.y=(boss?.16:.012)*Math.sin(t*3)+f*.121+.054*run*Math.abs(Math.sin(phi));
-    body.position.z=f*.235;body.rotation.x=-f*.247;
-    legs.forEach((v,i)=>{const a=phi+(i===1||i===2?Math.PI:0);v.rotation.x=Math.sin(a)*Math.min(1,run*2.2)*.631;v.position.y=.56+.12*run*Math.max(0,Math.cos(a))});
-  }};
-}

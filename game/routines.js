@@ -8,10 +8,14 @@ const jobs={
   worker:['Пилит брёвна','saw'], sava:['Правит балки','board'],
   mira:['Готовит настой','herbs'], ruta:['Готовит настой','herbs'],
   sever:['Проверяет колокол','lookout'], sen:['Пишет летопись','book'],
+  amar:['Сверяет опись товара','book'],sayana:['Готовит упряжь','rope'],
   guard:['Патрулирует',null], farmer:['Косит траву','cut'], herder:['Собирает хворост','bundle']
 };
 export const trade=Object.fromEntries(Object.entries(jobs).map(([id,[label]])=>[id,label]));
-export const stations={bren:[12,14],torr:[-147,48]};
+export const smiths={bren:[12,14],torr:[-147,48]};
+export const stations={...smiths,worker:[-76,30]};
+export const sawTable={slot:-.246,line:.655,top:.669};
+export const stroke=(seconds)=>.5-.5*Math.cos(seconds*2*Math.PI*.957);
 export const atStation=(id,p)=>stations[id]&&Math.hypot(p.x-stations[id][0],p.z-stations[id][1])<.045;
 export const occupation=id=>jobs[id]?.[1]??null;
 export function isWorking(id,p){
